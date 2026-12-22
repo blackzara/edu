@@ -1,2 +1,85 @@
-# edu
-교육용
+# EDU · 한글 놀이와 Face-line
+
+아이들이 그림과 소리로 한글을 익히고 칭찬 도장을 모으는 웹 앱입니다. 한글 놀이의 도장 편집 화면에서 Face-line을 열어 사진을 스케치나 각인용 SVG로 만들 수 있습니다.
+
+| 앱 | 주요 기능 | 개발 문서 |
+| --- | --- | --- |
+| 한글 놀이 | 낱말 연결·퍼즐·끝말잇기, 듣고 말하기·쓰기, 칭찬 기록과 도장 | [화면 구성, 게임 규칙과 데이터 출처](game/hangul-play/README.md) |
+| Face-line | 사진 보정, 연필 스케치, 각인용 SVG, 도장 편집과 내보내기 | [편집 흐름과 저장 방식](face-line/README.md) |
+
+## 처음 실행하기
+
+Node.js와 npm이 설치된 환경에서 저장소를 내려받고 루트 디렉터리에서 실행합니다. 별도 빌드 과정은 없습니다.
+
+```powershell
+git clone https://github.com/blackzara/edu.git
+cd edu
+npm ci
+$env:HOST = '127.0.0.1'
+node server.js
+```
+
+[메인 화면](http://127.0.0.1:8080/)을 열면 한글 놀이로 이동합니다. [한글 놀이](http://127.0.0.1:8080/game/hangul-play/)와 [Face-line](http://127.0.0.1:8080/face-line/)에 직접 접속할 수도 있습니다. 서버는 터미널에서 Ctrl+C로 종료합니다.
+
+### 같은 Wi-Fi에서 휴대폰으로 확인하기
+
+[server.js](server.js)의 기본값은 개발 PC에 할당한 `192.168.0.9`와 포트 `8080`입니다. 해당 PC에서는 새 터미널에서 `node server.js`만 실행하면 됩니다. 다른 PC에서는 `ipconfig`로 Wi-Fi IPv4 주소를 확인하고 아래 주소를 바꿔 실행합니다.
+
+```powershell
+$env:HOST = '192.168.0.9'
+$env:PORT = '8080'
+node server.js
+```
+
+휴대폰에서 `http://192.168.0.9:8080/`을 엽니다. 연결이 안 되면 PC의 주소와 방화벽 설정을 확인합니다. 마이크 권한과 앱 설치는 브라우저에 따라 일반 HTTP 환경에서 제한되므로 휴대폰에서는 HTTPS 배포 주소로도 확인합니다.
+
+## 소스와 제공 경로
+
+| 저장소 경로 | Express 접속 경로 | 용도 |
+| --- | --- | --- |
+| [public/index.html](public/index.html) | `/` | 공통 시작 화면. 현재 한글 놀이로 자동 이동 |
+| [game/hangul-play/public/](game/hangul-play/public/) | `/game/hangul-play/` | 한글 놀이 화면, CSS, JavaScript, 사전 데이터 |
+| [game/hangul-play/app/](game/hangul-play/app/) | `/game/hangul-play/app/` | 설치 매니페스트와 아이콘 |
+| [face-line/public/](face-line/public/) | `/face-line/` | 사진 편집 화면, AI 모델, WASM, HEIC 변환기 |
+| [game/hangul-play/docs/](game/hangul-play/docs/) | 문서 전용 | 학습 단계와 그림 참고 자료 |
+
+서버는 각 앱의 공개 디렉터리를 URL에 연결합니다. 브라우저 주소에 `public`을 넣지 않습니다. `node_modules`는 Git에서 제외하며 의존성은 [package-lock.json](package-lock.json)으로 복원합니다.
+
+## 두 앱을 함께 사용할 때
+
+1. 한글 놀이에서 **칭찬 → 칭찬 도장 만들기 → 사용자**를 선택합니다.
+2. Face-line이 현재 화면 위에 열립니다. 사진을 선택하고 원하는 결과를 편집합니다.
+3. **각인용 SVG → 브라우저에 저장 후 한글놀이로 돌아가기**를 선택하면 도장 편집창으로 복귀합니다. 직접 돌아가려면 상단의 **← 돌아가기**를 누릅니다.
+
+**현재 연동 범위**는 화면 전환과 SVG 저장 완료 알림까지입니다. 저장한 SVG가 한글 놀이의 도안으로 자동 등록되지는 않습니다.
+
+한글 놀이 진도와 Face-line SVG는 브라우저에 저장됩니다. 같은 PC에서도 프로토콜, 호스트, 포트가 달라지면 저장 공간이 달라집니다. 주소나 기기를 변경하기 전에는 한글 놀이 설정에서 기록을 JSON으로 내보내고, Face-line SVG는 별도 파일로 저장합니다.
+
+## 정적 배포 시 확인할 사항
+
+현재 저장소의 디렉터리 구조와 Express가 제공하는 URL 구조가 다릅니다. GitHub Pages용 배포본을 만들 때는 아래처럼 **각 공개 폴더의 내용**을 배치합니다.
+
+```text
+배포 루트/
+├── index.html
+├── game/hangul-play/
+│   ├── hangulplay.html
+│   ├── app/
+│   ├── css/
+│   ├── js/
+│   └── resources/
+└── face-line/
+    ├── faceline.html
+    ├── ai/
+    ├── css/
+    ├── dist/
+    └── js/
+```
+
+정적 서버에서는 Express의 리디렉션이 실행되지 않습니다. 배포본의 메인 페이지에서 자동 이동과 대체 링크가 모두 `./game/hangul-play/hangulplay.html`을 가리키게 하거나 해당 디렉터리에 별도 `index.html`을 제공합니다. Face-line의 진입 파일은 `face-line/faceline.html`입니다.
+
+## 새 앱을 추가할 때
+
+- 새 앱의 공개 파일을 전용 폴더에 두고 [server.js](server.js)에 서비스 경로를 연결합니다.
+- [공통 시작 화면](public/index.html)의 자동 이동 태그를 제거하고 앱 선택 링크를 추가합니다.
+- 앱마다 저장 키를 분리합니다. 배포 전 기존 진도 복원, 모바일 화면 전환, 저장 후 복귀를 확인합니다.
