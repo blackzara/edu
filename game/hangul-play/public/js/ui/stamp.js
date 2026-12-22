@@ -9,18 +9,32 @@ function sealPortraitValues(trace){
   return values.every((value,i)=>value>=sealPortraitRanges[i][0]&&value<=sealPortraitRanges[i][1])?values:null;
 }
 
-// Face-line에서 생성한 가로 픽셀 구간만 읽는다. 외부 SVG 마크업은 도장에 삽입하지 않는다.
-const faceLineKey='face-line.engraving.svg.v1';
+// Face-line에서 생성한 검증된 경로를 직접 쓰고, 이전 픽셀 형식도 계속 읽는다.
 const faceLinePrefix='face-line-192:';
 const faceLineSize=192;
+const faceLineVectorType='face-line-vector-v1';
+const faceLineVectorPathPattern=new RegExp('^(?:M(?:\\d+(?:\\.\\d+)?) (?:\\d+(?:\\.\\d+)?)(?:L(?:\\d+(?:\\.\\d+)?) (?:\\d+(?:\\.\\d+)?)){2,}Z)+$');
 function isFaceLineTrace(value){
   if(typeof value!=='string'||!value.startsWith(faceLinePrefix))return false;
   const data=value.slice(faceLinePrefix.length);
   return data.length===faceLineSize**2/6 && /^[A-Za-z0-9+/]+$/.test(data) && /[^A]/.test(data);
 }
 
+function isFaceLineVectorTrace(trace){
+  if(!trace||typeof trace!=='object'||Array.isArray(trace)||trace.type!==faceLineVectorType||
+     !Number.isInteger(trace.width)||trace.width<1||trace.width>16384||
+     !Number.isInteger(trace.height)||trace.height<1||trace.height>16384||
+     typeof trace.path!=='string'||trace.path.length>32000||!faceLineVectorPathPattern.test(trace.path))return false;
+  const coordinates=trace.path.match(/\d+(?:\.\d+)?/g)?.map(Number)||[];
+  if(coordinates.length<6||coordinates.length%2!==0)return false;
+  for(let i=0;i<coordinates.length;i+=2){
+    if(coordinates[i]>trace.width||coordinates[i+1]>trace.height)return false;
+  }
+  return true;
+}
+
 function readFaceLineTrace(svg){
-  if(!svg)throw Error('저장한 SVG가 없어요. 사용자 버튼에서 먼저 저장해 주세요.');
+  if(typeof svg!=='string'||!svg)throw Error('Face-line에서 SVG를 먼저 보내 주세요.');
   if(/<!|<\?/.test(svg))throw Error('Face-line에서 저장한 SVG만 사용할 수 있어요.');
   const root=new DOMParser().parseFromString(svg,'image/svg+xml').documentElement;
   const path=root.firstElementChild;
@@ -32,6 +46,13 @@ function readFaceLineTrace(svg){
   }
   const d=path.getAttribute('d')||'';
   if(!d)throw Error('빈 도안이에요. 선 추출 기준을 조절해 다시 저장해 주세요.');
+  if(root.getAttribute('data-format')===faceLineVectorType){
+    const trace={type:faceLineVectorType,width:w,height:h,path:d};
+    if(path.getAttribute('fill-rule')!=='evenodd'||!isFaceLineVectorTrace(trace)){
+      throw Error('Face-line 벡터 도안 형식을 확인해 주세요.');
+    }
+    return trace;
+  }
   const runs=/M(\d{1,5}) (\d{1,5})h(\d{1,5})v1h-\3Z/y;
   let left=w,right=0,top=h,bottom=0;
   function scan(visit){
@@ -68,6 +89,7 @@ function readFaceLineTrace(svg){
 
 function validSealTrace(trace){
   if(isFaceLineTrace(trace))return true;
+  if(isFaceLineVectorTrace(trace))return true;
   if(sealPortraitLines(trace)||sealPortraitValues(trace))return true;
   return typeof trace==='string'&&[sealTraceLength,sealTraceLength*2].includes(trace.length)&&
     /^[A-Za-z0-9+/]+$/.test(trace)&&/[^A]/.test(trace.slice(0,sealTraceLength));
@@ -139,6 +161,17 @@ function renderSealTrace(trace,ink){
   if(lines)return drawSealPortraitLines(lines,ink);
   const portrait=sealPortraitValues(trace);
   if(portrait)return renderSealPortrait(portrait,ink);
+  if(isFaceLineVectorTrace(trace)){
+    let left=trace.width,top=trace.height,right=0,bottom=0;
+    for(const match of trace.path.matchAll(/[ML](\d+(?:\.\d+)?) (\d+(?:\.\d+)?)/g)){
+      const x=Number(match[1]),y=Number(match[2]);
+      left=Math.min(left,x);right=Math.max(right,x);
+      top=Math.min(top,y);bottom=Math.max(bottom,y);
+    }
+    const scale=216/Math.max(1,right-left,bottom-top);
+    const transform='translate(200 225) scale('+scale+') translate('+(-(left+right)/2)+' '+(-(top+bottom)/2)+')';
+    return '<g transform="'+transform+'"><path d="'+trace.path+'" fill="'+ink+'" fill-rule="evenodd" stroke="none"/></g>';
+  }
   if(!validSealTrace(trace))return '';
   const faceLine=isFaceLineTrace(trace);
   const layered=!faceLine&&trace.length>sealTraceLength;
@@ -278,23 +311,33 @@ function makeSeal(opts){
 function setupFaceLineScreen(applyFaceLine){
   const screen=document.getElementById('faceLineScreen');
   const view=document.getElementById('faceLineView');
-  document.getElementById('closeFaceLine').onclick=()=>screen.close();
   document.getElementById('openFaceLine').onclick=()=>{
     if(screen.open)return;
     const frame=document.createElement('iframe');
     frame.title='Face-line 사진 및 도장 편집';
-    frame.src='../../face-line/faceline.html?from=hangul-play';
-    function onSaved(event){
-      if(event.origin!==location.origin || event.source!==frame.contentWindow)return;
-      if(event.data?.type!=='face-line:svg-saved')return;
-      screen.close();
-      applyFaceLine();
+    frame.src='../../face-line/faceline.html';
+    const frameOrigin=new URL(frame.src,location.href).origin;
+    const requestId=Date.now()+'-'+Math.random().toString(36).slice(2);
+    function onMessage(event){
+      if(event.origin!==frameOrigin || event.source!==frame.contentWindow ||
+         event.data?.requestId!==requestId)return;
+      if(event.data?.type==='face-line:return'){
+        screen.close();
+        return;
+      }
+      if(event.data?.type==='face-line:svg-ready'&&typeof event.data.svg==='string'){
+        screen.close();
+        applyFaceLine(event.data.svg,event.data.stampText);
+      }
     }
+    frame.addEventListener('load',()=>{
+      frame.contentWindow.postMessage({type:'face-line:connect',requestId,separateStampText:true},frameOrigin);
+    },{once:true});
     screen.addEventListener('close',()=>{
-      window.removeEventListener('message',onSaved);
+      window.removeEventListener('message',onMessage);
       frame.remove();
     },{once:true});
-    window.addEventListener('message',onSaved);
+    window.addEventListener('message',onMessage);
     screen.showModal();
     view.append(frame);
   };
@@ -394,9 +437,9 @@ function setupDesigner(save){
       grid.appendChild(button);
     }
   }
-  let pendingSvg=null;
+  let pendingFaceLineImport=false;
   function loadSettings(o){
-    pendingSvg=null;
+    pendingFaceLineImport=false;
     label.value=o.label;color.value=o.color;kind=o.kind;variant=o.variant;trace=o.trace;
     if(kind==='pair'){duo=pairData(o);leftActive=true}else remember();
     patterns();refresh();
@@ -450,7 +493,7 @@ function setupDesigner(save){
     const b=document.createElement('button');b.title=name;b.setAttribute('aria-label',name);b.dataset.ink=ink;b.style.backgroundColor=ink;
     b.onclick=()=>{color.value=ink;refresh()};color.before(b);
   }
-  choices.forEach(b=>b.onclick=()=>{pendingSvg=null;kind=b.dataset.kind;variant=0;
+  choices.forEach(b=>b.onclick=()=>{pendingFaceLineImport=false;kind=b.dataset.kind;variant=0;
     if(kind!=='pair'){
       const who=kind==='girl'||kind==='childGirl'?'female':'male';
       if(faceKind(who,duo[who])===kind)variant=duo[who]%10;
@@ -464,8 +507,8 @@ function setupDesigner(save){
     let stored=true;
     try{localStorage.setItem(key,JSON.stringify(next))}
     catch{
-      if(pendingSvg){
-        note.textContent='도장을 저장하지 못했어요. 임시 SVG는 남아 있어요. 저장 공간을 확인한 뒤 다시 눌러 주세요.';
+      if(pendingFaceLineImport){
+        note.textContent='도장을 저장하지 못했어요. 브라우저 저장 공간을 확인한 뒤 다시 눌러 주세요.';
         return;
       }
       stored=false;
@@ -473,32 +516,22 @@ function setupDesigner(save){
     saved=next;state=o;save(graphic,state);
     homeMessage.hidden=stored;
     homeMessage.textContent=stored?'':'브라우저에 저장하지 못해 이번 실행에만 적용했어요.';
-    // 목록을 저장하고 도장을 적용한 뒤 이번 미리보기에 사용한 SVG만 삭제한다.
-    // 다른 창에서 새 SVG를 저장했다면 그 값은 그대로 둔다.
-    if(pendingSvg){
-      try{
-        if(localStorage.getItem(faceLineKey)===pendingSvg)localStorage.removeItem(faceLineKey);
-      }catch{
-        homeMessage.hidden=false;
-        homeMessage.textContent='도장은 저장했지만 임시 SVG를 삭제하지 못했어요.';
-      }
-      pendingSvg=null;
-    }
+    pendingFaceLineImport=false;
     dialog.close();
   };
-  dialog.addEventListener('close',()=>{pendingSvg=null});
-  function applyFaceLine(){
-    let next,svg;
+  dialog.addEventListener('close',()=>{pendingFaceLineImport=false});
+  function applyFaceLine(svg,stampText){
+    let next;
     try{
-      svg=localStorage.getItem(faceLineKey);
       next=readFaceLineTrace(svg);
     }
     catch(error){
       note.textContent=error.name==='Error'?error.message:'이 브라우저에서 도안을 불러오지 못했어요.';
       return;
     }
-    // 문구와 색은 유지하고 도안만 바꾼다. 확정과 기록 저장은 기존 확인 버튼이 담당한다.
-    pendingSvg=svg;
+    // 전달된 문구가 있으면 반영하고 색은 유지한다. 확정과 기록 저장은 확인 버튼이 담당한다.
+    if(typeof stampText==='string'&&stampText.trim())label.value=stampText.trim().slice(0,16);
+    pendingFaceLineImport=true;
     trace=next;kind='trace';variant=0;
     patterns();refresh();
     if(label.value.trim())note.textContent='도안을 불러왔어요. 확인을 누르면 내 도장에 저장돼요.';

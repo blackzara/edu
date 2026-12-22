@@ -186,6 +186,7 @@
 
             <!-- ⑤ 하단 액션 및 내보내기 버튼 바 -->
             <div class="bottom-bar">
+                <button type="button" class="btn" id="returnToParentBtn" hidden>← 돌아가기</button>
                 <div class="download-bar">
                     <button type="button" class="btn" id="aiOptimizeBtn">AI 최적화</button>
                     <button type="button" class="btn" id="resetBtn">기본값</button>
@@ -194,18 +195,9 @@
                     <button type="button" class="btn" id="saveEngraveSvg">각인용 SVG</button>
                 </div>
             </div>
+            <p id="svgSaveError" class="svg-save-error" role="alert" hidden></p>
         </div>
     </div>
-
-    <dialog id="svgSaveDialog" aria-labelledby="svgSaveTitle">
-        <h2 id="svgSaveTitle">각인용 SVG 저장</h2>
-        <p>저장할 위치를 선택해 주세요.</p>
-        <button class="btn" id="saveSvgLocal" type="button">브라우저에 저장 (로컬 스토리지)</button>
-        <small>이 기기의 현재 브라우저에 SVG 한 개를 보관합니다.</small>
-        <button class="btn" id="saveSvgFile" type="button">파일로 저장 (.svg)</button>
-        <p id="svgSaveError" role="alert" hidden></p>
-        <form method="dialog"><button class="btn" type="submit">취소</button></form>
-    </dialog>
 
     <!-- 메인 애플리케이션 모듈 진입점 -->
     <script type="module" src="js/main.js"></script>

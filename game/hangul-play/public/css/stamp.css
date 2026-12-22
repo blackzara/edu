@@ -171,20 +171,11 @@
 }
 
 
-/* 도장 편집창 위에 표시하는 화면. 편집기 로딩 중에도 돌아가기를 사용할 수 있다. */
+/* Face-line iframe을 도장 편집기 위에 전체 화면으로 표시한다. */
 #faceLineScreen {
   width:100%; max-width:none; height:100vh; height:100dvh; max-height:none;
   padding:0; margin:0; border:0; background:#f4f6f9; overflow:hidden;
 }
 #faceLineScreen[open] { display:flex; flex-direction:column; }
-#faceLineScreen header {
-  display:flex; align-items:center; gap:16px; color:#1e293b;
-  padding:calc(6px + env(safe-area-inset-top)) 12px 6px;
-  background:white; border-bottom:1px solid #e2e8f0;
-}
-#closeFaceLine {
-  min-height:44px; padding:0 14px; border:0; border-radius:12px;
-  background:#ebe5ff; color:#523a94; font-size:16px; font-weight:700; cursor:pointer;
-}
 #faceLineView { flex:1; min-height:0; padding-bottom:env(safe-area-inset-bottom); }
 #faceLineView iframe { display:block; width:100%; height:100%; border:0; }

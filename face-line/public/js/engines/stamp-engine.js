@@ -152,7 +152,7 @@ function drawCurvedStampText(ctx, txt, textPos, cx, cy, rx, ry, fontSize, fontFa
     });
 }
 
-export function renderStampPreview(onDimensionUpdate = null) {
+export function renderStampPreview(onDimensionUpdate = null, { excludeTextLayerId = null } = {}) {
     if (!els.stampCanvas) return;
     const imgLayer = ensureImageStampLayer();
     const hasImage = Boolean(state.stampGray && els.engraveCanvas.width > 0);
@@ -183,7 +183,9 @@ export function renderStampPreview(onDimensionUpdate = null) {
     };
 
     const borderLayers = state.stampLayers.filter((l) => l.type === 'border');
-    const textLayers = state.stampLayers.filter((l) => l.type === 'text' && (l.text || '').trim());
+    const textLayers = state.stampLayers.filter((l) =>
+        l.type === 'text' && l.id !== excludeTextLayerId && (l.text || '').trim()
+    );
     const sortedBySize = borderLayers.slice().sort((a, b) => b.size - a.size);
     const outerLayer = sortedBySize[0] || null;
     const outerG = outerLayer ? getLayerGeom(outerLayer) : { rx: (side / 2) * 0.92, ry: (side / 2) * 0.92, cx, cy };

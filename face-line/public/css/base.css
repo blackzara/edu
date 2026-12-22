@@ -39,8 +39,9 @@ body {
 
 .bottom-bar {
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
     align-items: center;
+    gap: 6px;
     margin-top: 10px;
     padding-top: 10px;
     border-top: 1px solid var(--border);
@@ -50,7 +51,8 @@ body {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     justify-content: flex-end;
 }
 
@@ -76,10 +78,25 @@ body {
     box-shadow: 0 0 0 1px #2563eb;
 }
 
+#svgSaveError {
+    margin-top: 8px;
+    color: #b91c1c;
+    font-size: 0.85rem;
+}
+
 @media (max-width: 540px) {
+    .bottom-bar {
+        align-items: flex-start;
+    }
+
+    #returnToParentBtn {
+        width: auto;
+        flex: 0 0 auto;
+    }
+
     .download-bar {
         display: grid;
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .btn {
@@ -87,27 +104,3 @@ body {
         text-align: center;
     }
 }
-
-#svgSaveDialog {
-    margin: auto;
-    width: min(360px, 92vw);
-    padding: 22px;
-    border: 0;
-    border-radius: 16px;
-    color: var(--text);
-    box-shadow: 0 12px 48px #0f172a33;
-}
-#svgSaveDialog::backdrop { background: #0f172a80; }
-#svgSaveDialog h2 { font-size: 19px; }
-#svgSaveDialog p, #svgSaveDialog small {
-    margin-top: 7px;
-    color: var(--muted);
-    line-height: 1.5;
-    font-size: 14px;
-    word-break: keep-all;
-}
-#svgSaveDialog small { display: block; font-size: 12px; }
-#svgSaveDialog .btn { width: 100%; min-height: 44px; margin-top: 14px; }
-#svgSaveDialog #saveSvgLocal { background: var(--accent); color: white; }
-#svgSaveDialog form .btn { background: transparent; color: var(--muted); border: none; }
-#svgSaveDialog #svgSaveError { color: #b91c1c; }

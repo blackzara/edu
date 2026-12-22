@@ -1,6 +1,7 @@
 import { state } from './core/state.js';
 import { els } from './core/dom.js';
 import { renderStampPreview } from './engines/stamp-engine.js';
+import { vectorizeMask } from './engines/vector-engine.mjs';
 import { SIZE_UNITS, STAMP_PRINT_DPI, updateDimensionDisplay } from './ui/viewport-ui.js';
 
 function triggerDownload(url, filename) {
@@ -25,65 +26,145 @@ function getSvgPhysicalAttrs(wPx, hPx) {
     return { width: (mmW / 10).toFixed(2) + 'cm', height: (mmH / 10).toFixed(2) + 'cm' };
 }
 
-function buildRleSvg(width, height, physAttrs, fillColor, isInkPixel) {
-    const paths = [];
+function buildVectorSvg(width, height, physAttrs, fillColor, isInkPixel, viewBox = { width, height }) {
+    const mask = new Uint8Array(width * height);
     for (let y = 0; y < height; y++) {
-        let rs = -1;
-        for (let x = 0; x <= width; x++) {
-            const ink = x < width && isInkPixel(x, y);
-            if (ink && rs === -1) {
-                rs = x;
-            } else if (!ink && rs !== -1) {
-                paths.push(`M${rs} ${y}h${x - rs}v1h-${x - rs}Z`);
-                rs = -1;
-            }
+        for (let x = 0; x < width; x++) {
+            mask[y * width + x] = isInkPixel(x, y) ? 1 : 0;
         }
     }
-
+    const path = vectorizeMask(mask, width, height, {
+        viewBoxWidth: viewBox.width,
+        viewBoxHeight: viewBox.height,
+        fitContent: viewBox.fitContent,
+        margin: viewBox.margin
+    });
     const ns = 'http://www.w3.org/2000/svg';
     const svgEl = document.createElementNS(ns, 'svg');
     svgEl.setAttribute('xmlns', ns);
-    svgEl.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    svgEl.setAttribute('data-format', 'face-line-vector-v1');
+    svgEl.setAttribute('viewBox', `0 0 ${viewBox.width} ${viewBox.height}`);
     svgEl.setAttribute('width', physAttrs.width);
     svgEl.setAttribute('height', physAttrs.height);
 
     const pathEl = document.createElementNS(ns, 'path');
-    pathEl.setAttribute('d', paths.join(''));
+    pathEl.setAttribute('d', path);
     pathEl.setAttribute('fill', fillColor);
-    pathEl.setAttribute('shape-rendering', 'crispEdges');
+    pathEl.setAttribute('fill-rule', 'evenodd');
     svgEl.appendChild(pathEl);
 
     return new XMLSerializer().serializeToString(svgEl);
 }
 
-function buildStampSvg() {
-    renderStampPreview(updateDimensionDisplay);
-    const w = els.stampCanvas.width;
-    const h = els.stampCanvas.height;
-    const imgData = els.stampCanvas.getContext('2d').getImageData(0, 0, w, h).data;
-    const phys = getSvgPhysicalAttrs(state.lastDimPx.w || w, state.lastDimPx.h || h);
-
-    return buildRleSvg(w, h, phys, state.stampColor, (x, y) => imgData[(y * w + x) * 4 + 3] > 128);
+function buildStampSvg({ excludeTextLayerId = null } = {}) {
+    renderStampPreview(updateDimensionDisplay, { excludeTextLayerId });
+    try {
+        const w = els.stampCanvas.width;
+        const h = els.stampCanvas.height;
+        const imgData = els.stampCanvas.getContext('2d').getImageData(0, 0, w, h).data;
+        const phys = getSvgPhysicalAttrs(state.lastDimPx.w || w, state.lastDimPx.h || h);
+        return buildVectorSvg(
+            w,
+            h,
+            phys,
+            state.stampColor,
+            (x, y) => imgData[(y * w + x) * 4 + 3] > 128,
+            { width: 400, height: 400, fitContent: true, margin: 12 }
+        );
+    } finally {
+        if (excludeTextLayerId !== null) renderStampPreview(updateDimensionDisplay);
+    }
 }
 
-// 로컬 저장과 파일 저장에 같은 SVG 원문을 사용한다. 한글놀이의 도장 목록과 별도 관리한다.
-const SVG_KEY = 'face-line.engraving.svg.v1';
-
-function buildCurrentSvg() {
-    if (state.currentSlide === 3) return buildStampSvg();
+function buildCurrentSvg({ excludeStampTextLayerId = null } = {}) {
+    if (state.currentSlide === 3) return buildStampSvg({ excludeTextLayerId: excludeStampTextLayerId });
     const { width, height } = els.engraveCanvas;
-    return buildRleSvg(width, height, getSvgPhysicalAttrs(width, height),
+    return buildVectorSvg(width, height, getSvgPhysicalAttrs(width, height),
         state.engraveColor, (x, y) => state.engraveInk[y * width + x] === 0);
 }
 
-export function initExportEvents() {
-    // 한글놀이 내부에서 실행된 경우에만 저장 완료를 부모 화면에 알린다.
-    const fromHangul = window.parent !== window &&
-        new URLSearchParams(location.search).get('from') === 'hangul-play';
-    if (fromHangul) {
-        document.querySelector('#svgSaveDialog small').textContent = '한글놀이에서 확인을 눌러 도장을 저장하면 임시 SVG가 삭제됩니다.';
-        document.getElementById('saveSvgLocal').textContent = '브라우저에 저장 후 한글놀이로 돌아가기';
+function getFirstStampTextLayer() {
+    return state.stampLayers.find((layer) =>
+        layer.type === 'text' && typeof layer.text === 'string' && layer.text.trim()
+    ) || null;
+}
+
+function downloadSvg(svg) {
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    try {
+        triggerDownload(url, state.currentSlide === 3 ? 'stamp_engraving.svg' : 'pencil_sketch_engraving.svg');
+    } finally {
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
+}
+
+export function initExportEvents() {
+    const embedded = window.parent !== window;
+    const returnButton = document.getElementById('returnToParentBtn');
+    const error = document.getElementById('svgSaveError');
+    let parentOrigin = '';
+    let requestId = '';
+    let separateStampText = false;
+
+    if (embedded) {
+        returnButton.hidden = false;
+        returnButton.disabled = true;
+        window.addEventListener('message', (event) => {
+            if (event.source !== window.parent || event.origin === 'null' ||
+                event.data?.type !== 'face-line:connect' ||
+                typeof event.data.requestId !== 'string' || !event.data.requestId ||
+                event.data.requestId.length > 128) return;
+            parentOrigin = event.origin;
+            requestId = event.data.requestId;
+            separateStampText = event.data.separateStampText === true;
+            returnButton.disabled = false;
+        });
+        returnButton.addEventListener('click', () => {
+            if (!parentOrigin || !requestId) return;
+            window.parent.postMessage({ type: 'face-line:return', requestId }, parentOrigin);
+        });
+    }
+
+    els.saveEngraveSvg.addEventListener('click', () => {
+        if (!state.lastSketchGray && !canSaveStampAlone()) {
+            return alert('먼저 사진을 선택하거나 도장 테두리·문구를 추가해 주세요.');
+        }
+        error.hidden = true;
+        if (embedded && (!parentOrigin || !requestId)) {
+            error.textContent = '부모 화면과 연결되지 않았습니다. 화면을 다시 열어 주세요.';
+            error.hidden = false;
+            return;
+        }
+        const sendStampTextSeparately = embedded && separateStampText;
+        const firstStampTextLayer = sendStampTextSeparately && state.currentSlide === 3
+            ? getFirstStampTextLayer()
+            : null;
+        let svg;
+        try {
+            svg = buildCurrentSvg({ excludeStampTextLayerId: firstStampTextLayer?.id ?? null });
+        } catch (cause) {
+            error.textContent = cause instanceof Error ? cause.message : 'SVG를 만들지 못했습니다. 편집 내용을 확인해 주세요.';
+            error.hidden = false;
+            return;
+        }
+
+        if (embedded) {
+            const message = { type: 'face-line:svg-ready', requestId, svg };
+            if (sendStampTextSeparately) {
+                message.stampText = firstStampTextLayer?.text.trim() || '';
+            }
+            window.parent.postMessage(message, parentOrigin);
+            return;
+        }
+
+        try {
+            downloadSvg(svg);
+        } catch (cause) {
+            error.textContent = cause instanceof Error ? cause.message : 'SVG 파일을 만들지 못했습니다.';
+            error.hidden = false;
+        }
+    });
 
     els.saveWhitePng.addEventListener('click', () => {
         if (state.currentSlide === 0) {
@@ -130,49 +211,4 @@ export function initExportEvents() {
         triggerDownload(els.sketchCanvas.toDataURL('image/png'), 'pencil_sketch_transparent.png');
     });
 
-    els.saveEngraveSvg.addEventListener('click', () => {
-        if (!state.lastSketchGray && !canSaveStampAlone()) {
-            return alert('먼저 사진을 선택하거나 도장 테두리·문구를 추가해 주세요.');
-        }
-        error.hidden = true;
-        dialog.showModal();
-    });
-
-    const dialog = document.getElementById('svgSaveDialog');
-    const error = document.getElementById('svgSaveError');
-
-    document.getElementById('saveSvgLocal').addEventListener('click', () => {
-        try {
-            if (localStorage.getItem(SVG_KEY) !== null &&
-                !confirm('이 브라우저에 저장한 SVG를 새 SVG로 바꿀까요?')) return;
-            // 기존 값을 먼저 지우지 않는다. 용량 초과 시 이전 SVG가 유지된다.
-            localStorage.setItem(SVG_KEY, buildCurrentSvg());
-        } catch {
-            error.textContent = '브라우저에 저장하지 못했습니다. 저장 공간이나 권한을 확인하거나 파일로 저장해 주세요.';
-            error.hidden = false;
-            return;
-        }
-        dialog.close();
-        if (fromHangul) {
-            window.parent.postMessage({ type: 'face-line:svg-saved' }, location.origin);
-            return;
-        }
-        alert('이 브라우저에 SVG를 저장했습니다.');
-    });
-
-    document.getElementById('saveSvgFile').addEventListener('click', () => {
-        try {
-            const blob = new Blob([buildCurrentSvg()], { type: 'image/svg+xml;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            try {
-                triggerDownload(url, state.currentSlide === 3 ? 'stamp_engraving.svg' : 'pencil_sketch_engraving.svg');
-            } finally {
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
-            }
-            dialog.close();
-        } catch {
-            error.textContent = 'SVG 파일을 만들지 못했습니다. 편집 내용을 확인해 주세요.';
-            error.hidden = false;
-        }
-    });
 }
