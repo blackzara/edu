@@ -81,6 +81,7 @@ export function initExportEvents() {
     const fromHangul = window.parent !== window &&
         new URLSearchParams(location.search).get('from') === 'hangul-play';
     if (fromHangul) {
+        document.querySelector('#svgSaveDialog small').textContent = '한글놀이에서 확인을 눌러 도장을 저장하면 임시 SVG가 삭제됩니다.';
         document.getElementById('saveSvgLocal').textContent = '브라우저에 저장 후 한글놀이로 돌아가기';
     }
 

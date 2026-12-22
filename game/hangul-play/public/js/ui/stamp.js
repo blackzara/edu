@@ -9,7 +9,65 @@ function sealPortraitValues(trace){
   return values.every((value,i)=>value>=sealPortraitRanges[i][0]&&value<=sealPortraitRanges[i][1])?values:null;
 }
 
+// Face-line에서 생성한 가로 픽셀 구간만 읽는다. 외부 SVG 마크업은 도장에 삽입하지 않는다.
+const faceLineKey='face-line.engraving.svg.v1';
+const faceLinePrefix='face-line-192:';
+const faceLineSize=192;
+function isFaceLineTrace(value){
+  if(typeof value!=='string'||!value.startsWith(faceLinePrefix))return false;
+  const data=value.slice(faceLinePrefix.length);
+  return data.length===faceLineSize**2/6 && /^[A-Za-z0-9+/]+$/.test(data) && /[^A]/.test(data);
+}
+
+function readFaceLineTrace(svg){
+  if(!svg)throw Error('저장한 SVG가 없어요. 사용자 버튼에서 먼저 저장해 주세요.');
+  if(/<!|<\?/.test(svg))throw Error('Face-line에서 저장한 SVG만 사용할 수 있어요.');
+  const root=new DOMParser().parseFromString(svg,'image/svg+xml').documentElement;
+  const path=root.firstElementChild;
+  const box=(root.getAttribute('viewBox')||'').trim().split(/\s+/).map(Number);
+  const [x0,y0,w,h]=box;
+  if(root.localName!=='svg'||root.childElementCount!==1||path.localName!=='path'||
+     box.length!==4||x0!==0||y0!==0||![w,h].every(v=>Number.isInteger(v)&&v>0&&v<=16384)){
+    throw Error('Face-line 각인용 SVG 형식을 확인해 주세요.');
+  }
+  const d=path.getAttribute('d')||'';
+  if(!d)throw Error('빈 도안이에요. 선 추출 기준을 조절해 다시 저장해 주세요.');
+  const runs=/M(\d{1,5}) (\d{1,5})h(\d{1,5})v1h-\3Z/y;
+  let left=w,right=0,top=h,bottom=0;
+  function scan(visit){
+    runs.lastIndex=0;
+    while(runs.lastIndex<d.length){
+      const m=runs.exec(d);
+      if(!m)throw Error('Face-line에서 저장한 각인용 SVG를 선택해 주세요.');
+      const x=Number(m[1]),y=Number(m[2]),end=x+Number(m[3]);
+      if(end<=x||end>w||y>=h)throw Error('도안의 좌표를 확인해 주세요.');
+      visit(x,y,end);
+    }
+  }
+  scan((x,y,end)=>{
+    left=Math.min(left,x);right=Math.max(right,end);
+    top=Math.min(top,y);bottom=Math.max(bottom,y+1);
+  });
+
+  // 투명 여백을 줄이고 비율을 유지한다. 얇은 선도 남기도록 각 구간이 닿는 칸을 채운다.
+  // 도장과 날짜별 기록에 대형 SVG를 복제하지 않도록 고정 크기 비트 배열로 보관한다.
+  const size=faceLineSize,scale=size/Math.max(right-left,bottom-top);
+  const bits=new Uint8Array(size*size/8);
+  scan((x,y,end)=>{
+    const x1=Math.floor((x-left)*scale),x2=Math.min(size,Math.ceil((end-left)*scale));
+    const y1=Math.floor((y-top)*scale),y2=Math.min(size,Math.ceil((y+1-top)*scale));
+    for(let row=y1;row<y2;row++){
+      for(let col=x1;col<x2;col++){
+        const i=row*size+col;
+        bits[i>>3]|=1<<(i&7);
+      }
+    }
+  });
+  return faceLinePrefix+btoa(String.fromCharCode(...bits));
+}
+
 function validSealTrace(trace){
+  if(isFaceLineTrace(trace))return true;
   if(sealPortraitLines(trace)||sealPortraitValues(trace))return true;
   return typeof trace==='string'&&[sealTraceLength,sealTraceLength*2].includes(trace.length)&&
     /^[A-Za-z0-9+/]+$/.test(trace)&&/[^A]/.test(trace.slice(0,sealTraceLength));
@@ -82,8 +140,9 @@ function renderSealTrace(trace,ink){
   const portrait=sealPortraitValues(trace);
   if(portrait)return renderSealPortrait(portrait,ink);
   if(!validSealTrace(trace))return '';
-  const layered=trace.length>sealTraceLength;
-  const size=sealTraceSize;
+  const faceLine=isFaceLineTrace(trace);
+  const layered=!faceLine&&trace.length>sealTraceLength;
+  const size=faceLine?faceLineSize:sealTraceSize;
   let left=size,top=size,right=0,bottom=0;
 
   function scanPath(encoded,fill){
@@ -102,8 +161,8 @@ function renderSealTrace(trace,ink){
     return path;
   }
 
-  const outline=scanPath(trace.slice(0,sealTraceLength),false);
-  const hair=layered?scanPath(trace.slice(sealTraceLength),true):'';
+  const outline=faceLine?'':scanPath(trace.slice(0,sealTraceLength),false);
+  const hair=faceLine?scanPath(trace.slice(faceLinePrefix.length),true):layered?scanPath(trace.slice(sealTraceLength),true):'';
   const scale=216/Math.max(1,right-left+1,bottom-top+1);
   const transform='translate(200 225) scale('+scale+') translate('+(-(left+right)/2)+' '+(-(top+bottom)/2)+')';
   return '<g transform="'+transform+'">'+
@@ -216,7 +275,7 @@ function makeSeal(opts){
  * SVG 저장은 생성된 벡터를 그대로 내보내고, PNG 저장은 캔버스에 그려 래스터 이미지로 내보낸다.
  */
 // 기존 도장 편집창은 닫지 않는다. 별도 화면을 닫을 때만 AI 편집기와 이벤트를 해제한다.
-function setupFaceLineScreen(){
+function setupFaceLineScreen(applyFaceLine){
   const screen=document.getElementById('faceLineScreen');
   const view=document.getElementById('faceLineView');
   document.getElementById('closeFaceLine').onclick=()=>screen.close();
@@ -229,7 +288,7 @@ function setupFaceLineScreen(){
       if(event.origin!==location.origin || event.source!==frame.contentWindow)return;
       if(event.data?.type!=='face-line:svg-saved')return;
       screen.close();
-      document.getElementById('sealNote').textContent='이 브라우저에 SVG를 저장했어요.';
+      applyFaceLine();
     }
     screen.addEventListener('close',()=>{
       window.removeEventListener('message',onSaved);
@@ -242,14 +301,14 @@ function setupFaceLineScreen(){
 }
 
 function setupDesigner(save){
-  setupFaceLineScreen();
+
   const get=id=>document.getElementById(id);
   const dialog=get('designer'),label=get('sealLabel'),color=get('sealColor'),note=get('sealNote');
   const homeMessage=get('sealHomeMessage');
   const choices=dialog.querySelectorAll('[data-kind]');
   const defaults={label:'참! 잘했어요',color:'#d6273c',kind:'pair',variant:0};
   const key='ganada.stamps.v2';
-  const names={boy:'왕자',girl:'공주',childBoy:'남아',childGirl:'여아',pair:'남여',trace:'업로드 이미지'};
+  const names={boy:'왕자',girl:'공주',childBoy:'남아',childGirl:'여아',pair:'남여',trace:'사용자 도안'};
   const safeId=id=>Number.isInteger(id)&&id>=0&&id<20?id:0;
   const pairData=o=>({male:safeId(o.male),female:safeId(o.female),flip:o.flip===true});
   function clean(o){
@@ -308,6 +367,7 @@ function setupDesigner(save){
     const opts=options();
     graphic=makeSeal(opts);
     get('sealPreview').innerHTML=graphic;
+    get('openFaceLine').setAttribute('aria-pressed',String(kind==='trace'));
     choices.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.kind===kind)));
     dialog.querySelectorAll('[data-ink]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ink===opts.color)));
     get('patterns').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===(kind==='pair'?duo[role(leftActive)]%10:variant))));
@@ -334,7 +394,9 @@ function setupDesigner(save){
       grid.appendChild(button);
     }
   }
+  let pendingSvg=null;
   function loadSettings(o){
+    pendingSvg=null;
     label.value=o.label;color.value=o.color;kind=o.kind;variant=o.variant;trace=o.trace;
     if(kind==='pair'){duo=pairData(o);leftActive=true}else remember();
     patterns();refresh();
@@ -388,7 +450,7 @@ function setupDesigner(save){
     const b=document.createElement('button');b.title=name;b.setAttribute('aria-label',name);b.dataset.ink=ink;b.style.backgroundColor=ink;
     b.onclick=()=>{color.value=ink;refresh()};color.before(b);
   }
-  choices.forEach(b=>b.onclick=()=>{kind=b.dataset.kind;variant=0;
+  choices.forEach(b=>b.onclick=()=>{pendingSvg=null;kind=b.dataset.kind;variant=0;
     if(kind!=='pair'){
       const who=kind==='girl'||kind==='childGirl'?'female':'male';
       if(faceKind(who,duo[who])===kind)variant=duo[who]%10;
@@ -400,12 +462,48 @@ function setupDesigner(save){
     const o=options();if(!o.label||(o.kind==='trace'&&!validSealTrace(o.trace)))return;
     const next=[o,...saved.filter(v=>JSON.stringify(v)!==JSON.stringify(o))];
     let stored=true;
-    try{localStorage.setItem(key,JSON.stringify(next))}catch{stored=false}
+    try{localStorage.setItem(key,JSON.stringify(next))}
+    catch{
+      if(pendingSvg){
+        note.textContent='도장을 저장하지 못했어요. 임시 SVG는 남아 있어요. 저장 공간을 확인한 뒤 다시 눌러 주세요.';
+        return;
+      }
+      stored=false;
+    }
     saved=next;state=o;save(graphic,state);
     homeMessage.hidden=stored;
     homeMessage.textContent=stored?'':'브라우저에 저장하지 못해 이번 실행에만 적용했어요.';
+    // 목록을 저장하고 도장을 적용한 뒤 이번 미리보기에 사용한 SVG만 삭제한다.
+    // 다른 창에서 새 SVG를 저장했다면 그 값은 그대로 둔다.
+    if(pendingSvg){
+      try{
+        if(localStorage.getItem(faceLineKey)===pendingSvg)localStorage.removeItem(faceLineKey);
+      }catch{
+        homeMessage.hidden=false;
+        homeMessage.textContent='도장은 저장했지만 임시 SVG를 삭제하지 못했어요.';
+      }
+      pendingSvg=null;
+    }
     dialog.close();
   };
+  dialog.addEventListener('close',()=>{pendingSvg=null});
+  function applyFaceLine(){
+    let next,svg;
+    try{
+      svg=localStorage.getItem(faceLineKey);
+      next=readFaceLineTrace(svg);
+    }
+    catch(error){
+      note.textContent=error.name==='Error'?error.message:'이 브라우저에서 도안을 불러오지 못했어요.';
+      return;
+    }
+    // 문구와 색은 유지하고 도안만 바꾼다. 확정과 기록 저장은 기존 확인 버튼이 담당한다.
+    pendingSvg=svg;
+    trace=next;kind='trace';variant=0;
+    patterns();refresh();
+    if(label.value.trim())note.textContent='도안을 불러왔어요. 확인을 누르면 내 도장에 저장돼요.';
+  }
+  setupFaceLineScreen(applyFaceLine);
   get('editSeal').onclick=()=>{
     homeMessage.hidden=true;
     homeMessage.textContent='';
