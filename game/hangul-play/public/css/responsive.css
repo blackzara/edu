@@ -1,0 +1,33 @@
+/* 스크롤 동작은 유지하며 스크롤바와 문장 입력 영역을 조정합니다. */
+/* 터치 스크롤은 유지하고 화면과 내부 스크롤 영역의 막대만 숨긴다. */
+html, body, body * { scrollbar-width: none !important; -ms-overflow-style: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar, body *::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+#sentenceInput{width:100%;min-width:0}
+#sentenceInput.with-sentence{
+  text-align:center;
+  color:#334963;
+  font-size:clamp(24px,6vw,36px);
+  font-weight:700;
+  line-height:1.6;
+  word-break:keep-all;
+  overflow-wrap:anywhere;
+}
+#gameScreen #sentenceInput.with-sentence .charInputsRow{
+  display:inline-flex;
+  width:auto;
+  max-width:100%;
+  vertical-align:middle;
+  gap:clamp(4px,1vw,8px);
+  margin:4px .14em 4px 0;
+}
+#gameScreen #sentenceInput.with-sentence .letterInput{
+  width:clamp(34px,11vw,70px);
+  height:clamp(46px,13vw,74px);
+  font-size:inherit;
+}
+#wordClue{margin:2px 0;text-align:center;font-size:clamp(13px,3.6vw,17px);color:#51416a}

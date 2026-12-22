@@ -1,0 +1,148 @@
+/* 공통 글꼴과 화면 크기. 키보드가 뜰 때 사용하는 높이는 core/state.js에서 갱신합니다. */
+*{
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body{
+  font-family: '맑은 고딕', 'Apple SD Gothic Neo', sans-serif;
+  background: linear-gradient(180deg, #7fd8ff 0%, #fff8c6 100%);
+  min-height: 100dvh;
+  line-height: 1.2;
+  overflow-x: hidden;
+  overflow-y: auto;
+  color: #2c3e50;
+}
+
+.screen{
+  position: relative;
+  min-height: 100dvh;
+  width: 100%;
+  max-width: 540px;
+  margin: 0 auto;
+  padding: 10px 14px 16px;
+  display: none;
+  flex-direction: column;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity .25s ease, transform .25s ease;
+}
+
+.screen.active{
+  display: flex;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* 게임 중에는 키보드가 차지하는 영역을 제외한 실제 화면 높이에 맞춤 */
+#gameScreen{
+  --picture-size:min(156px,40vw);
+  height: var(--app-height, 100dvh);
+  min-height: 0;
+  overflow: hidden;
+  padding: 6px 10px 8px;
+}
+.stampEffect{
+  --stamp-impact-delay:525ms;
+  position:absolute;
+  z-index:2;
+  top:47%;
+  left:50%;
+  width:min(40vw,42dvh,180px);
+  pointer-events:none;
+  transform:translate(-50%,-50%);
+}
+.stampInk{position:relative;z-index:1}
+.stampEffect:not([hidden]) .stampInk{
+  animation:stampFlight 740ms both;
+}
+.stampInk svg{
+  display:block;
+  width:100%;
+  height:auto;
+  filter:drop-shadow(0 2px 2px #fff8);
+}
+.stampDust{
+  position:absolute;
+  inset:0;
+}
+.stampDust::before,.stampDust::after{
+  position:absolute;
+  content:"";
+  top:49%;
+  width:75%;
+  height:39%;
+  opacity:0;
+  background:
+    radial-gradient(ellipse at 24% 71%,#d7bda4 0 16%,transparent 29%),
+    radial-gradient(ellipse at 48% 52%,#f3dfbf 0 24%,transparent 40%),
+    radial-gradient(ellipse at 70% 45%,#fff6db 0 19%,transparent 33%),
+    radial-gradient(ellipse at 85% 68%,#ead0b1 0 13%,transparent 24%);
+}
+.stampDust::before{right:35%;--dust-x:-58%;--dust-angle:-14deg}
+.stampDust::after{left:35%;--dust-x:58%;--dust-angle:14deg}
+.stampEffect:not([hidden]) .stampDust::before,
+.stampEffect:not([hidden]) .stampDust::after{
+  animation:stampDust 360ms ease-out var(--stamp-impact-delay) both;
+}
+/*
+ * 도장은 대각선에서 회전하며 다가오고, 중앙 위에서 가장 커진 뒤 줄어들며 착지한다. 시작 방향은 playStampImpact에서 정한다.
+ */
+@keyframes stampFlight{
+  0%{
+    opacity:0;
+    transform:translate(calc(160% * var(--stamp-from-x,1)),calc(145% * var(--stamp-from-y,-1))) rotate(-490deg) scale(.34);
+    animation-timing-function:cubic-bezier(.25,.15,.35,1);
+  }
+  22%{
+    opacity:1;
+    transform:translate(calc(100% * var(--stamp-from-x,1)),calc(108% * var(--stamp-from-y,-1))) rotate(-320deg) scale(.62);
+  }
+  51%{
+    opacity:1;
+    transform:translate(calc(20% * var(--stamp-from-x,1)),-53%) rotate(-86deg) scale(1.18);
+  }
+  61%{
+    opacity:1;
+    transform:translate(0,-35%) rotate(-16deg) scale(1.42);
+    animation-timing-function:cubic-bezier(.55,.02,.82,.65);
+  }
+  71%{opacity:1;transform:translate(0,0) rotate(-7deg) scale(.88)}
+  83%{opacity:1;transform:translate(0,-3%) rotate(-5deg) scale(1.06)}
+  100%{opacity:1;transform:translate(0,0) rotate(-6deg) scale(1)}
+}
+@keyframes stampDust{
+  0%{opacity:0;transform:translate(0,8%) scale(.35)}
+  24%{opacity:.95}
+  100%{opacity:0;transform:translate(var(--dust-x),-26%) rotate(var(--dust-angle)) scale(1.45)}
+}
+@media(prefers-reduced-motion:reduce){
+  .stampEffect:not([hidden]) .stampInk{animation:none}
+  .stampDust{display:none}
+}
+
+#gameScreen #stage{
+  min-height: 0;
+  overflow: hidden;
+}
+@media (max-height: 700px){
+  #gameScreen{--picture-size:min(112px,34vw)}
+  #gameScreen .topBar{ min-height: 28px; margin-bottom: 3px; }
+  #gameScreen .visualRow{ margin: 1px 0 2px; }
+  #gameScreen .openmojiCard{ padding: 8px; }
+  #gameScreen #jamoDisplay{ font-size: clamp(56px, 16vw, 78px); }
+  #gameScreen .charInputsRow{ gap: 5px; margin: 2px 0; }
+  #gameScreen .letterInput{ width: clamp(48px, 14vw, 62px); height: clamp(48px, 14vw, 62px); font-size: clamp(24px, 6vw, 30px); border-radius: 12px; }
+  #gameScreen #voiceWave{ height: 18px; margin-top: 1px; }
+  #gameScreen #voiceWave span{ height: 14px; }
+  #gameScreen #status{ margin-top: 2px; }
+}
+
+/* v3.27 자판을 제외한 높이에 맞추고, 여유가 있을 때만 행간을 늘린다. */
+#gameScreen { container-type: size; }
+#gameScreen #stage { overflow-y: auto; }
+#stage > * { flex-shrink: 0; }
+#stage > .rowSpace { flex: 1 1 0; max-height: 7px; }
+#gameScreen .topBar { flex-shrink: 0; }

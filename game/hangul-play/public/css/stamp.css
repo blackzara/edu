@@ -1,0 +1,190 @@
+/* 도장 편집기와 미리보기. 저장용 SVG의 좌표는 변경하지 않고 보이는 크기만 조절합니다. */
+#designer{margin:auto;width:min(94vw,810px);border:0;padding:0;border-radius:26px;background:#fffdf9;color:#292840;font:16px/1.45 'Malgun Gothic',sans-serif;box-shadow:0 18px 68px #34214e24;max-height:94dvh;overflow:auto}
+#designer::backdrop{background:#22203c88}
+#designer *{box-sizing:border-box}
+#designer header,#designer .tools,#designer .inks{display:flex;align-items:center;gap:8px}
+#designer header{justify-content:space-between;padding:18px 24px;border-bottom:1px solid #ebe7e2}
+#designer h2{margin:0;font-size:22px}
+#designer button,#designer input{font:inherit;color:inherit;cursor:pointer}
+#designer button{border:0;border-radius:12px;background:#f1edf7;font-weight:700;padding:11px 12px}
+#designer .layout{display:grid;grid-template-columns:1fr 1fr}
+#designer .paper{display:grid;place-items:center;background:radial-gradient(#d9cfe1 1px,transparent 1px) 0 0/15px 15px,#f5f1f8;padding:22px}
+#sealPreview{width:100%;max-width:320px;aspect-ratio:1;background:white;border-radius:50%;box-shadow:0 6px 24px #37264714}
+#sealPreview svg{display:block;width:100%;height:100%}
+#designer .settings{padding:8px 22px 20px}
+#designer .caption{display:block;font-size:14px;font-weight:bold;margin:14px 0 7px}
+#sealLabel{background:white;border:1px solid #cec8da;padding:10px 12px;border-radius:10px;width:100%;cursor:text!important}
+#designer .tools>*{flex:1;white-space:nowrap;font-size:14px}
+#designer .choice{padding:10px 1px}
+#designer .choice[aria-pressed=true],#designer .main{background:#523a94;color:white}
+#designer .inks button{padding:0;width:30px;height:30px;border-radius:50%;border:2px solid white}
+#designer .inks button[aria-pressed=true]{outline:2px solid #282537}
+#sealColor{width:43px;height:34px;background:white;border:1px solid #d6d3da;border-radius:8px}
+#designer small{display:block;color:#665e78;font-size:12px;margin:9px 0}
+#designer button:disabled{opacity:.45}
+#designer .apply{width:100%;margin-top:10px}
+#designer button:hover{filter:brightness(.94)}
+#designer .tools.download{margin-top:19px}
+@media(max-width:680px){#designer .layout{grid-template-columns:1fr}#sealPreview{max-width:min(28dvh,220px)}#designer .paper{padding:14px}#designer .settings{padding:0 15px 14px}#designer header{padding:10px 15px}#designer h2{font-size:19px}#designer .inks{gap:6px}}
+#calendar :is(#dates,.rewardDates)[hidden],#calendar [hidden]{display:none}
+.pageTools{display:flex;align-items:center;justify-content:center;gap:12px;margin:10px 0}
+#boardHeader select,#boardSize{padding:6px;border-radius:11px;background:white;color:#384664;border:1px solid #c9c4db;height:44px;font-size:16px}
+#fruitCount{font-variant-numeric:tabular-nums;min-width:90px;font-size:18px}
+#boardLock{font-size:13px;color:#645476}
+#boardHeader select:disabled,#boardSize:disabled{opacity:1;background:#eeeef4;color:#514b66;-webkit-text-fill-color:#514b66}
+#boardSize{width:68px;text-align:center}
+#fruitBoard{margin:10px 0 16px;background:#f6f2ff;border-radius:20px;padding:6px 0 10px}
+#fruitImage{
+  display:grid;place-items:center;width:min(100%,370px);aspect-ratio:1;margin:auto;
+  overflow:hidden;touch-action:pan-y pinch-zoom;user-select:none;
+}
+#fruitImage.is-swiping{cursor:grabbing}
+#fruitImage svg{display:block;width:100%}
+#fruitBoard.is-empty .pageTools{visibility:hidden}
+#calendar .pageTools button{width:44px;background:white;font-size:20px;padding:4px}
+#calendar .pageTools button:disabled{opacity:.36}
+#fruitBoard small{color:#625776}
+#boardHeader{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px auto 0}
+#boardHeader label{min-width:0;flex:0 1 145px}
+#boardHeader select{width:100%;min-width:0}
+@media(max-width:360px){
+ #boardHeader select{padding:3px;font-size:14px}
+}
+#sealMessage{font-size:13px;margin-top:4px;color:#593e82}
+#designer .pairLine{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:end;margin-top:10px}
+#designer .pairLine select{margin-top:0;font-weight:bold}
+#designer select{display:block;width:100%;margin-top:4px;padding:8px 2px;border:1px solid #cbbfdf;border-radius:9px;background:white;font:inherit;color:#392463}
+#designer #swapFaces{font-size:12px;padding:4px 8px;line-height:1.3}
+#designer #patterns[hidden]{display:none}
+#patterns{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:9px}
+#patterns button,#shelf button{position:relative;background:white;border:1px solid #dfd7ea;padding:3px;min-width:0}
+#patterns button[aria-pressed=true]{background:#eee7ff;box-shadow:inset 0 0 0 2px #6845ae}
+#patterns svg,#shelf svg{display:block;width:100%;height:auto;overflow:hidden}
+#patterns span{font-size:11px;display:block}
+#shelf{display:flex;gap:6px;overflow-x:auto;font-size:13px;color:#685881;padding-bottom:5px}
+#shelf .sealCard{
+  position:relative;
+  flex:0 0 100px;
+  overflow:hidden;
+  border:1px solid #dfd7ea;
+  border-radius:12px;
+  background:white;
+  scroll-snap-align:start;
+}
+#designer #shelf .sealPick{display:block;width:100%;padding:22px 3px 3px;border:0}
+#designer #shelf .sealDelete{
+  position:absolute;
+  z-index:1;
+  top:0;
+  right:0;
+  display:flex;
+  align-items:flex-start;
+  justify-content:flex-end;
+  width:44px;
+  height:44px;
+  padding:5px 7px 0 0;
+  border:0;
+  background:transparent;
+  color:#98294b;
+  font-size:16px;
+  line-height:1;
+}
+#shelf span{font-size:11px}
+@media(max-width:680px){
+#designer .paper{padding:8px}
+#sealPreview{max-width:min(21dvh,175px)}
+#designer .caption{margin:8px 0 4px}
+#patterns svg{max-height:52px}
+#designer header{padding:6px 14px}
+}
+/* 미리보기와 저장 영역은 고정하고 설정 부분만 스크롤한다. */
+#designer[open]{
+ display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+ height:min(850px,94dvh,var(--app-height,94dvh));max-height:none;
+ overflow:hidden;position:fixed;overscroll-behavior:contain;
+}
+#designer .layout{min-height:0;min-width:0;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+#designer .settings{overflow-y:auto;overflow-x:hidden;min-width:0;min-height:0;overscroll-behavior:contain;scroll-padding:12px;scrollbar-width:thin}
+#designer .paper{min-height:0;min-width:0;overflow:hidden}
+#designer footer{padding:8px 18px max(10px,env(safe-area-inset-bottom));background:#fffdf9;border-top:1px solid #e8e1ef}
+#designer .apply{margin:0;min-height:46px;font-size:16px}
+#designer #sealNote{margin:0;text-align:center}
+#designer .categories{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+#designer .categories button{min-width:0;padding:6px 0;font-size:14px;white-space:nowrap}
+#designer button,#designer select,#calendar button{touch-action:manipulation;min-height:44px}
+#designer .inks{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;justify-items:center}
+#designer .inks button{width:min(100%,40px);height:auto;aspect-ratio:1;min-height:0}
+#designer #sealColor{width:100%;height:38px;min-width:0}
+#designer select{font-size:16px;min-width:0;padding:5px 2px}
+#designer .pairLine{grid-template-columns:minmax(0,1fr) 58px minmax(0,1fr)}
+#designer #swapFaces{padding:0;font-size:26px;font-weight:700;line-height:1}
+#designer .pairLine select[data-active="true"]{background:#f1ebff;border-color:#603ea1;box-shadow:inset 0 0 0 1px #603ea1;color:#492984}
+#designer .pairLine select:focus-visible{outline:2px solid #7958ba;outline-offset:2px}
+#designer .tools button{min-width:0}
+#designer .tools.download{margin-top:10px}
+#designer #shelf{min-width:0;max-width:100%;scroll-snap-type:x proximity}
+#designer #patterns{grid-template-columns:repeat(5,minmax(0,1fr))}
+#designer #patterns button{padding:3px 1px}
+#designer #patterns span{font-size:12px;font-weight:bold}
+#designer #patterns svg{max-height:62px}
+#designer button:focus-visible{outline:3px solid #9971da;outline-offset:1px}
+#designer .paper{container-type:size;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+#sealPreview{width:min(100%,100cqh,320px);height:auto;max-height:100%;max-width:100%;min-height:0;min-width:0}
+@media(max-width:680px),(max-height:520px){
+ #designer[open]{width:100%;max-width:none;height:var(--app-height,100dvh);border-radius:0;inset:var(--seal-top,0px) 0 auto;margin:0}
+ #designer header{padding:max(4px,env(safe-area-inset-top)) 14px 4px}
+ #designer h2{font-size:18px}
+ #designer .layout{grid-template-columns:minmax(0,1fr);grid-template-rows:clamp(108px,23dvh,192px) minmax(0,1fr)}
+ #designer .paper{padding:7px}
+ #designer .settings{padding:0 max(12px,env(safe-area-inset-right)) 14px max(12px,env(safe-area-inset-left))}
+ #designer footer{padding:6px 12px max(8px,env(safe-area-inset-bottom))}
+ #designer .caption{margin:9px 0 5px}
+ #designer .pairLine{margin-top:6px}
+ #designer small{margin:6px 0}
+ #designer .tools button{padding:6px 2px}
+ #designer #sealLabel{font-size:16px}
+ #calendar .calTools{display:grid;grid-template-columns:1fr 1.25fr .65fr;gap:4px}
+ #calendar .calTools button{padding:6px 2px;font-size:13px}
+ #calendar :is(#dates,.rewardDates){grid-template-columns:repeat(7,minmax(0,1fr))}
+ :is(#dates,.rewardDates) span{flex-wrap:wrap}
+ #calendar{max-width:100%;padding:12px 9px}
+}
+@media(max-width:360px){
+ #designer select{font-size:14px}
+ #designer .pairLine{gap:4px;grid-template-columns:minmax(0,1fr) 52px minmax(0,1fr)}
+ #designer .tools button{font-size:13px}
+ #designer h2{font-size:16px}
+ #designer .categories{gap:3px}
+ #designer .categories button{font-size:12px}
+}
+@media(orientation:landscape) and (max-height:520px){
+ #designer .layout{grid-template-columns:34% minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+ #designer header{padding:2px 14px}
+ #designer footer{padding-top:4px;padding-bottom:max(4px,env(safe-area-inset-bottom))}
+}
+#designer.compact .layout{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+#designer.compact .paper{display:none}
+#designer.compact header{padding:0 12px}
+#designer.compact footer{padding:4px 12px}
+#limitHint{display:block;color:#655479;margin:6px auto;font-size:13px}
+@media(max-width:420px){
+}
+
+
+/* 도장 편집창 위에 표시하는 화면. 편집기 로딩 중에도 돌아가기를 사용할 수 있다. */
+#faceLineScreen {
+  width:100%; max-width:none; height:100vh; height:100dvh; max-height:none;
+  padding:0; margin:0; border:0; background:#f4f6f9; overflow:hidden;
+}
+#faceLineScreen[open] { display:flex; flex-direction:column; }
+#faceLineScreen header {
+  display:flex; align-items:center; gap:16px; color:#1e293b;
+  padding:calc(6px + env(safe-area-inset-top)) 12px 6px;
+  background:white; border-bottom:1px solid #e2e8f0;
+}
+#closeFaceLine {
+  min-height:44px; padding:0 14px; border:0; border-radius:12px;
+  background:#ebe5ff; color:#523a94; font-size:16px; font-weight:700; cursor:pointer;
+}
+#faceLineView { flex:1; min-height:0; padding-bottom:env(safe-area-inset-bottom); }
+#faceLineView iframe { display:block; width:100%; height:100%; border:0; }

@@ -1,0 +1,66 @@
+/* 칭찬 결과와 달력. 날짜 칸과 기록 화면에 표시할 도장의 크기를 함께 관리합니다. */
+#reward{margin:auto;width:min(94vw,510px);max-height:94dvh;padding:22px 14px;border:0;border-radius:26px;background:#fffaf0;color:#384764;text-align:center;box-shadow:0 12px 44px #14386844}
+#reward::backdrop{background:#18365588}
+#reward h2{color:#e44555;font-size:clamp(24px,7vw,34px);margin-bottom:8px}
+#stampGrid{margin:14px auto}
+#stampGrid>svg{display:block;margin:auto;width:min(100%,42dvh,350px)}
+#stampGrid .rewardDates>div{min-height:38px}
+#reward button{padding:12px 18px;font-size:16px}
+#reward .navBtn{background:#e4edf7;color:#365476;margin-right:8px}
+
+.calendarBtn{background:#ffe1e8;color:#a4224c}
+.sealMenuBtn{background:#eee8ff;color:#503584}
+#activeSeal{display:inline-flex;flex:none;width:1.45em;height:1.45em;border-radius:50%;background:white}
+#activeSeal svg{display:block;width:100%;height:100%}
+#calendar{margin:auto;width:min(96vw,500px);max-height:95dvh;overflow:auto;padding:18px 12px;border:none;border-radius:24px;background:#fffdf8;color:#334963;text-align:center}
+#calendar::backdrop{background:#172f53aa}
+#calendar h2{color:#c33156;font-size:23px}
+#calendar nav,.calTools{display:flex;justify-content:space-between;align-items:center;margin:12px 0;gap:5px}
+#calendar button{border:none;border-radius:14px;background:#e6effb;color:#204c80;font-weight:bold;padding:10px;cursor:pointer}
+#calendar .recordDatePickers{
+  display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:5px;
+}
+.recordDateFields{display:flex;align-items:center;justify-content:center;gap:8px}
+#calendar .recordMonthArrow{width:44px;padding:0;font-size:21px}
+@media(max-width:360px){
+  .recordDateFields{gap:4px}
+  .recordDatePickers .recordDatePicker summary{gap:4px;padding-inline:8px}
+}
+.recordDatePicker{position:relative;width:min(44%,135px)}
+.recordDatePicker summary,#recordYearEmpty{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  min-height:44px;padding:8px 12px;list-style:none;cursor:pointer;
+  border:1px solid #c9c4db;border-radius:12px;background:white;
+  color:#384664;font-weight:700;
+}
+#recordYearEmpty{cursor:default;justify-content:center}
+.recordDatePicker summary::-webkit-details-marker{display:none}
+.recordDatePicker summary::after{
+  content:"";width:8px;height:8px;border-right:2px solid;border-bottom:2px solid;
+  transform:translateY(-2px) rotate(45deg);
+}
+.recordDatePicker[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.recordDateOptions{
+  position:absolute;z-index:2;inset-inline:0;top:calc(100% + 4px);
+  max-height:min(248px,42dvh);overflow:auto;overscroll-behavior:contain;
+  padding:4px;border:1px solid #c9c4db;border-radius:12px;background:white;
+  box-shadow:0 5px 14px #38285926;
+}
+#calendar .recordDateOptions button{
+  display:block;width:100%;min-height:40px;padding:6px;
+  border-radius:8px;background:white;color:#384664;font-size:15px;
+}
+#calendar .recordDateOptions button:is(:hover,:focus-visible,[aria-pressed="true"]){
+  background:#eee8ff;color:#503584;
+}
+/* 달마다 주 수가 달라도 날짜 선택 영역의 높이를 일정하게 유지한다. */
+#calendar #dates{grid-template-rows:auto repeat(6,minmax(51px,auto))}
+#calendar .closeCal{background:#ffdf9f;color:#704000}
+:is(#dates,.rewardDates){display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:12px 0;font-size:13px}
+:is(#dates,.rewardDates)>div{background:#fff3df;border-radius:9px;min-height:51px;padding:4px 0}
+:is(#dates,.rewardDates)>:nth-child(7n+1){color:#c53252}
+:is(#dates,.rewardDates)>:nth-child(7n){color:#206ac1}
+:is(#dates,.rewardDates) .today{box-shadow:inset 0 0 0 2px #3695cd}
+:is(#dates,.rewardDates) span{display:flex;align-items:center;justify-content:center;color:#ba183e;font-weight:bold}
+:is(#dates,.rewardDates) svg{height:auto;width:min(6vw,26px)}
+.saveNote{color:#962242;background:white;font-size:14px;text-align:center}

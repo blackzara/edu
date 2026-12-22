@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<!--
+소스 구성 안내
+화면은 이 파일에서, 스타일은 css/, 동작은 js/에서 관리한다. 그림 놀이 낱말은 resources/word-play.json에서 불러온다.
+홈에서 듣고 쓰기, 듣고 말하기, 낱말 퍼즐은 공통 문제 화면으로 들어간다. 낱말 연결과 끝말 잇기는 화면과 진행 상태가 각각 따로 있다.
+칭찬 기록과 도장 편집기는 대화상자에서 열고, 설정은 별도 화면으로 전환한다.
+기기 안의 자동 저장과 JSON 기록 파일은 저장 항목이 다르다. 자세한 범위는 snapshot 및 exportRecord 주석을 참고한다.
+-->
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>🌈한글놀이</title>
+<link rel="manifest" href="./app/hangul-play.webmanifest">
+<meta name="theme-color" content="#7fd8ff">
+<link rel="apple-touch-icon" href="./app/hangul-play-192.png">
+
+<link rel="stylesheet" href="./css/base.css">
+<link rel="stylesheet" href="./css/home.css">
+<link rel="stylesheet" href="./css/game.css">
+<link rel="stylesheet" href="./css/calendar.css">
+<link rel="stylesheet" href="./css/writing.css">
+<link rel="stylesheet" href="./css/stamp.css">
+<link rel="stylesheet" href="./css/responsive.css">
+<link rel="stylesheet" href="./css/word-chain.css">
+<link rel="stylesheet" href="./css/settings.css">
+</head>
+
+<body>
+
+<!-- 1. 홈 화면 -->
+<div id="homeScreen" class="screen active">
+  <div class="homeHeader">
+    <div class="title">🌈 한글 놀이 <span class="rainbowFlip">🌈</span></div>
+    <p id="homeMenuOrderHint" class="homeMenuOrderHint" hidden>끌어서 순서를 바꾸고, 표시할 메뉴를 체크해요.</p>
+  </div>
+  <button id="homeMenuOrderBtn" class="homeMenuOrderBtn" type="button" aria-label="홈 메뉴 편집" aria-pressed="false" aria-controls="homeMenu"><span aria-hidden="true">⚙️</span></button>
+
+  <div id="wordDataNotice" style="text-align:center">
+    <p id="wordDataStatus" role="status">낱말을 불러오는 중이에요.</p>
+    <button id="wordDataRetry" class="navBtn" type="button" hidden onclick="initializeApp()">다시 불러오기</button>
+  </div>
+  <div id="homeMenu" class="menu" inert>
+    <div id="homeGroups" role="group" aria-label="놀이 분류" hidden></div>
+    <p id="homeEmpty" hidden>오른쪽 위 ⚙️ 버튼을 눌러 놀이를 선택해 주세요.</p>
+    <!-- 새 메뉴는 고유한 data-menu-key와 분류명 data-menu-group을 지정합니다. -->
+    <div class="homeMenuRow" data-menu-key="pair" data-menu-group="낱말 놀이">
+      <button id="pairGameButton" class="menuBtn pairGameBtn" type="button" onclick="openPairGame()">🔗 낱말 연결 놀이</button>
+    </div>
+    <div class="homeMenuRow" data-menu-key="tiles" data-menu-group="낱말 놀이">
+      <button class="menuBtn tileWordBtn" type="button" onclick="openMode('word','tiles')">🧩 낱말 퍼즐 놀이</button>
+    </div>
+    <div class="homeMenuRow" data-menu-key="voice" data-menu-group="듣기 놀이">
+      <button class="menuBtn voiceWordBtn" type="button" onclick="openWordPlaySetup('voice')"><span aria-hidden="true">🗣️</span> 듣고 말하기 놀이</button>
+    </div>
+    <div class="homeMenuRow" data-menu-key="write" data-menu-group="듣기 놀이">
+      <button class="menuBtn wordAll" type="button" onclick="openWordPlaySetup('write')"><span aria-hidden="true">✍️</span> 듣고 쓰기 놀이</button>
+    </div>
+    <div class="homeMenuRow" data-menu-key="chain" data-menu-group="낱말 놀이">
+      <button id="wordChainButton" class="menuBtn wordChainBtn" type="button" onclick="openWordChain()"><span aria-hidden="true">📖</span>끝말 잇기 놀이</button>
+    </div>
+    <div class="homeMenuRow" data-menu-key="praise" data-menu-group="칭찬">
+      <button class="menuBtn calendarBtn" onclick="openCalendar()"><span aria-hidden="true">📋</span>칭찬 기록 열기</button>
+    </div>
+    <div class="homeMenuRow" data-menu-key="seal" data-menu-group="칭찬">
+      <button id="editSeal" class="menuBtn sealMenuBtn" type="button"><span id="activeSeal" aria-hidden="true"></span>칭찬 도장 만들기</button>
+    </div>
+    <div class="homeMenuRow homeSettingsRow">
+      <button id="homeSettingsBtn" class="menuBtn settingsBtn" onclick="openSettingsCheck()">⚙️ 설정</button>
+    </div>
+    <button id="sourceInfoBtn" type="button" aria-haspopup="dialog" aria-controls="sourceInfo" onclick="document.getElementById('sourceInfo').showModal()"><span aria-hidden="true">ⓘ</span> 출처 및 라이선스</button>
+    <p class="saveNote" id="saveNote" role="status"></p>
+    <p class="saveNote" id="sealHomeMessage" role="status" hidden></p>
+  </div>
+</div>
+
+<dialog id="sourceInfo" aria-labelledby="sourceInfoTitle">
+  <form method="dialog"><h2 id="sourceInfoTitle">출처 및 라이선스</h2><button type="submit" autofocus>닫기</button></form>
+  <div class="sourceList">
+    <h3><a href="https://krdict.korean.go.kr/" target="_blank" rel="noopener noreferrer">국립국어원 한국어기초사전</a></h3>
+    <p>2026년 11월 배포본에서 명사와 대표 뜻풀이를 골라 난이도별로 정리했습니다. 끝말잇기와 그림 낱말 선정에 사용합니다.</p>
+    <a href="https://creativecommons.org/licenses/by-sa/2.0/kr/" target="_blank" rel="noopener noreferrer">사전 데이터 · CC BY-SA 2.0 KR</a>
+    <h3><a href="https://ko.wiktionary.org/" target="_blank" rel="noopener noreferrer">한국어 위키낱말사전</a></h3>
+    <p>내장 사전에 없는 낱말은 공개 API로 한국어 명사인지 확인합니다.</p>
+    <a href="https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use/ko" target="_blank" rel="noopener noreferrer">위키미디어 이용 약관</a>
+    <h3><a href="https://openmoji.org/" target="_blank" rel="noopener noreferrer">OpenMoji</a></h3>
+    <p>OpenMoji 기여자들이 만든 그림을 낱말 놀이에 사용합니다.</p>
+    <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">그림 · CC BY-SA 4.0</a>
+    <h3><a href="https://github.com/unicode-org/cldr/blob/main/common/annotations/ko.xml" target="_blank" rel="noopener noreferrer">Unicode CLDR</a></h3>
+    <p>그림에 어울리는 낱말을 고를 때 한국어 이모지 이름을 참고했습니다.</p>
+    <a href="https://www.unicode.org/license.txt" target="_blank" rel="noopener noreferrer">Unicode 라이선스</a>
+  </div>
+</dialog>
+<!-- 2. 게임 화면 -->
+<div id="gameScreen" class="screen">
+  <div class="topBar">
+    <button id="gameBackBtn" class="navBtn" onclick="goHome()">🏠 홈</button>
+    <h2 id="gameTitle" class="barTitle"></h2>
+    <button hidden id="orderBtn" onclick="toggleOrder()"></button>
+    <div id="badgeInfo" class="badgeInfo"></div>
+  </div>
+
+  <div id="stage">
+    <div class="rowSpace" aria-hidden="true"></div>
+    <div class="visualRow">
+      <button class="listenBtn audioBtn" type="button" onclick="speak()">
+        <span class="audioIcon" aria-hidden="true">🔊</span><span>듣기</span>
+      </button>
+      <div class="centerVisual">
+        <div id="imageArea"></div>
+        <div id="jamoDisplay"></div>
+      </div>
+      <button id="micBtn" class="audioBtn" type="button" onclick="toggleRecognition()" hidden>
+        <span id="micIcon" class="audioIcon" aria-hidden="true">🎤</span><span id="micText">말하기</span>
+      </button>
+    </div>
+
+    <!-- 글자 수에 맞춰 배치된 손글씨 입력칸 -->
+    <div class="rowSpace" aria-hidden="true"></div>
+    <div id="sentenceInput"><span id="sentenceBefore"></span><div id="charInputsRow" class="charInputsRow"></div><span id="sentenceAfter"></span></div>
+    <div id="wordTiles" role="group" aria-label="한글 카드" hidden></div>
+
+    <div class="rowSpace" aria-hidden="true"></div>
+    <div id="voiceWave">
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+
+    <div class="rowSpace" aria-hidden="true"></div>
+    <p id="wordClue" hidden></p>
+    <div id="status"></div>
+  </div>
+  <div id="correctStampEffect" class="stampEffect" aria-hidden="true" hidden><div class="stampDust"></div><div class="stampInk"></div></div>
+</div>
+
+<!--
+낱말 연결 화면. 그림, 첫 글자, 낱말 열 위에 SVG 선을 겹쳐 그린다. 첫 글자 열은 2단계에서만 표시된다.
+-->
+<section id="pairGame" class="screen" aria-labelledby="pairGameTitle">
+  <header class="chainHeader">
+    <button type="button" class="navBtn" onclick="closePairGame()">🏠 홈</button>
+    <h2 id="pairGameTitle">낱말 연결 놀이</h2>
+    <button type="button" class="navBtn" onclick="startPairRound()">새로 하기</button>
+  </header>
+  <p id="pairProgress" aria-live="polite"></p>
+  <p id="pairStatus" role="status"></p>
+  <div id="pairBoard">
+    <div id="pairPictures" class="pairColumn" role="group" aria-label="그림"></div>
+    <div id="pairFirsts" class="pairColumn" role="group" aria-label="첫 글자" hidden></div>
+    <div id="pairNames" class="pairColumn" role="group" aria-label="낱말"></div>
+    <div id="pairLines" aria-hidden="true"></div>
+  </div>
+  <div id="pairStampEffect" class="stampEffect" aria-hidden="true" hidden><div class="stampDust"></div><div class="stampInk"></div></div>
+</section>
+<dialog id="pairSetup" aria-label="낱말 연결 놀이 단계 선택" onclick="dismissPairSetupFromBackdrop(event)">
+  <div class="pairStageChoices">
+    <button type="button" onclick="beginPairGame(1)">1단계</button>
+    <button type="button" onclick="beginPairGame(2)">2단계</button>
+  </div>
+</dialog>
+<!--
+끝말 잇기 화면. 위쪽은 남은 시간, 가운데는 스크롤 가능한 대화 기록, 아래쪽은 낱말 입력과 마이크다.
+-->
+<section id="wordChain" class="screen" aria-labelledby="wordChainTitle">
+  <header class="chainHeader">
+    <button type="button" class="navBtn" onclick="closeWordChain()">🏠 홈</button>
+    <h2 id="wordChainTitle">끝말 잇기 놀이</h2>
+    <button type="button" class="navBtn" onclick="restartWordChainSetup()">새로 하기</button>
+  </header>
+  <div class="chainRoundControls">
+    <span id="wordChainProgress" aria-live="polite"></span>
+    <output id="wordChainClock" role="timer" aria-live="off" aria-label="남은 시간"></output>
+  </div>
+  <ol id="wordChainTurns" role="log" aria-label="이어진 낱말" aria-live="polite" tabindex="0"></ol>
+  <footer class="chainComposer">
+    <p id="wordChainFeedback" role="status"></p>
+    <form id="wordChainForm" onsubmit="submitWordChain(event)">
+      <label id="wordChainPrompt" for="wordChainAnswer"></label>
+      <input id="wordChainAnswer" type="text" lang="ko-KR" inputmode="text" enterkeyhint="send" autocomplete="off" spellcheck="false" maxlength="20" placeholder="낱말 입력" onfocus="this.select()" required>
+      <button id="wordChainMic" type="button" onclick="toggleChainMic()">🎤 말하기</button>
+    </form>
+  </footer>
+  <div id="chainVictoryStamp" aria-hidden="true" hidden>
+    <span id="chainVictoryPhrase"></span>
+    <div id="chainVictorySeal" class="stampEffect" hidden><div class="stampDust"></div><div class="stampInk"></div></div>
+  </div>
+</section>
+<dialog id="wordChainSetup" aria-labelledby="wordChainSetupTitle">
+  <form onsubmit="beginWordChain(event)">
+    <h2 id="wordChainSetupTitle">끝말 잇기 시작</h2>
+    <label>난이도
+      <select id="wordChainLevel">
+        <option value="5">쉬움 · 60초</option>
+        <option value="6">중간 · 45초</option>
+        <option value="7">어려움 · 30초</option>
+        <option value="8">매우 어려움 · 15초</option>
+      </select>
+    </label>
+    <label>승리 방식
+      <select id="wordChainMode" onchange="updateWordChainSetup()">
+        <option value="last">마지막 낱말</option>
+        <option value="target">목표 횟수</option>
+        <option value="practice">연습</option>
+      </select>
+    </label>
+    <label id="wordChainGoalLabel" hidden>목표 횟수
+      <select id="wordChainGoal">
+        <option value="10">10번</option><option value="25">25번</option><option value="50" selected>50번</option>
+      </select>
+    </label>
+    <p id="wordChainRule"></p>
+    <div class="checkActions">
+      <button type="button" onclick="document.getElementById('wordChainSetup').close()">취소</button>
+      <button type="submit">시작</button>
+    </div>
+  </form>
+</dialog>
+<!--
+프로필 안내. 저장된 별명과 나이 중 빈 항목만 같은 대화상자에서 입력받는다.
+-->
+<dialog id="profileSetup" aria-labelledby="profileSetupTitle">
+  <form onsubmit="advanceProfileSetup(event)">
+    <h2 id="profileSetupTitle">별명을 알려주세요!</h2>
+    <div id="profileNicknameStep">
+      <input id="profileNickname" type="text" lang="ko-KR" maxlength="16" autocomplete="off" aria-label="별명" placeholder="별명 입력" required>
+    </div>
+    <div id="profileAgeStep" hidden>
+      <select id="profileAge" aria-label="나이" required disabled></select>
+    </div>
+    <div class="checkActions"><button type="submit" id="profileNext">다음</button></div>
+  </form>
+</dialog>
+<dialog id="wordPlaySetup" aria-labelledby="wordPlaySetupTitle">
+  <form onsubmit="beginWordPlay(event)">
+    <h2 id="wordPlaySetupTitle"></h2>
+    <label class="startDifficulty">난이도
+      <select id="wordPlayDifficulty"><option value="5">쉬움</option><option value="6">중간</option>
+        <option value="7">어려움</option><option value="8">매우 어려움</option></select>
+    </label>
+    <div class="checkActions">
+      <button type="button" onclick="document.getElementById('wordPlaySetup').close()">취소</button>
+      <button type="submit">시작</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="settingsCheck" aria-labelledby="settingsCheckTitle">
+  <form onsubmit="checkSettingsAnswer(event)">
+    <h2 id="settingsCheckTitle">설정 열기</h2>
+    <label for="settingsCheckAnswer" id="settingsCheckQuestion"></label>
+    <input id="settingsCheckAnswer" type="text" inputmode="numeric" maxlength="4" autocomplete="off" autofocus>
+    <div class="checkActions">
+      <button type="button" onclick="document.getElementById('settingsCheck').close()">취소</button>
+      <button type="submit">확인</button>
+    </div>
+  </form>
+</dialog>
+<!-- 입장용 계산 문제를 통과한 뒤 별도 설정 화면을 연다. -->
+<section id="settingsScreen" class="screen" aria-labelledby="settingsTitle" onkeydown="if(event.key==='Escape')closeSettings()">
+  <header class="topBar">
+    <button type="button" class="navBtn" onclick="closeSettings()">🏠 홈</button>
+    <h2 id="settingsTitle" class="barTitle" tabindex="-1">⚙️ 설정</h2>
+  </header>
+  <div id="settingsFields" class="settingsPanel">
+    <div id="boardHeader">
+      <label for="childName">별명
+        <input id="childName" type="text" lang="ko-KR" maxlength="16" autocomplete="off" placeholder="별명 입력" oninput="saveChildName(this.value)">
+      </label>
+      <label>나이<select id="playerAge" onchange="savePlayerAge(this.value)"></select></label>
+      <label>난이도<select id="defaultDifficulty" onchange="setDefaultDifficulty(this.value)"><option value="5">쉬움</option><option value="6">중간</option>
+            <option value="7">어려움</option><option value="8">매우 어려움</option></select></label>
+      <label>칭찬보드<select aria-label="칭찬보드" id="boardKind" onchange="boardSettings()"><option value="calendar">📅 달력</option><option value="grape">🍇 포도</option><option value="apple">🍎 사과</option><option value="orange">🍊 오렌지</option><option value="berry">🍓 딸기</option><option value="pineapple">🍍 파인애플</option><option value="melon">🍉 수박</option><option value="banana">🍌 바나나</option></select></label>
+      <div id="sizeBox" hidden>
+        <label for="boardSize">칭찬보드 칸수<input type="number" min="10" max="100" step="1" inputmode="numeric" id="boardSize" aria-describedby="boardSizeHint" onchange="saveBoardSize(this)" onkeydown="if(event.key==='Enter')this.blur()"></label>
+        <small id="boardSizeHint" role="status">10개부터 100개까지 입력할 수 있어요.</small>
+      </div>
+      <label>도장 한 개당 문제 수<select id="quizLimit" aria-label="도장 한 개당 문제 수" onchange="setQuizLimit(this)"></select></label>
+    </div>
+    <small id="limitHint"></small>
+    <p id="sealMessage" role="status"></p>
+    <p id="boardLock" role="status"></p>
+    <p id="storageStatus" style="font-size:13px" hidden></p>
+    <div class="calTools"><button type="button" class="recordAction" onclick="backup()">기록 저장</button><button type="button" class="recordAction" onclick="document.getElementById('restore').click()">기록 불러오기</button><button type="button" class="resetSettings" onclick="resetSettings()">설정 초기화</button></div>
+    <input hidden type="file" id="restore" accept=".json,application/json" onchange="restoreBackup(this)">
+  </div>
+</section>
+<!--
+칭찬 기록 대화상자. 월별 달력 또는 과일 칭찬보드를 보여준다.
+-->
+<dialog id="calendar" aria-labelledby="calTitle">
+<h2 id="calTitle">칭찬 기록</h2>
+<nav class="recordDatePickers" aria-label="칭찬 기록 연월 선택">
+  <button class="recordMonthArrow" type="button" aria-label="이전 달" onclick="moveRecordMonth(-1)">‹</button>
+  <div class="recordDateFields">
+    <span id="recordYearEmpty" class="recordDatePicker" hidden></span>
+    <details id="recordYearPicker" class="recordDatePicker" name="recordDate">
+      <summary><span id="recordYearLabel"></span></summary>
+      <div id="recordYearOptions" class="recordDateOptions" role="group" aria-label="연도 선택"></div>
+    </details>
+    <details id="recordMonthPicker" class="recordDatePicker" name="recordDate">
+      <summary><span id="recordMonthLabel"></span></summary>
+      <div id="recordMonthOptions" class="recordDateOptions" role="group" aria-label="월 선택"></div>
+    </details>
+  </div>
+  <button class="recordMonthArrow" type="button" aria-label="다음 달" onclick="moveRecordMonth(1)">›</button>
+</nav>
+<div id="dates"></div>
+<section id="fruitBoard" hidden><div id="fruitImage"></div><div class="pageTools"><button type="button" id="prevBoard" onclick="turnBoard(-1)" aria-label="이전 칭찬보드">&lt;</button><b id="fruitCount" aria-live="polite"></b><button type="button" id="nextBoard" onclick="turnBoard(1)" aria-label="다음 칭찬보드">&gt;</button></div></section>
+<div class="calTools"><button class="closeCal" onclick="document.getElementById('calendar').close()">닫기</button></div>
+</dialog>
+<!--
+낱말 회차 완료 화면. 방금 찍은 도장을 월별 기록에서 보여주고 다음 회차 또는 홈으로 이동한다.
+-->
+<dialog id="reward" aria-labelledby="praise">
+  <h2 id="praise">참 잘했어요!</h2>
+  <p id="rewardCount"></p>
+  <div id="stampGrid"></div>
+  <button class="navBtn" onclick="goHome()">홈</button>
+  <button class="restartBtn" id="continueBtn" onclick="continueWriting()"></button>
+</dialog>
+<!--
+칭찬 도장 편집기. 미리보기, 문구와 단색 잉크, 도안, 보관 목록과 이미지 저장 기능을 제공한다.
+-->
+<dialog id="designer" aria-labelledby="sealTitle">
+<header><h2 id="sealTitle">칭찬 도장 만들기</h2></header>
+<div class="layout"><div class="paper"><div id="sealPreview"></div></div>
+<div class="settings">
+<label for="sealLabel" class="caption">도장 문구 · 최대 16자</label>
+<input id="sealLabel" maxlength="16" placeholder="칭찬 문구를 입력하세요">
+<span class="caption">그림 선택</span>
+<div class="categories"><button class="choice" data-kind="boy">왕자</button><button class="choice" data-kind="girl">공주</button><button class="choice" data-kind="childBoy">남아</button><button class="choice" data-kind="childGirl">여아</button><button class="choice" data-kind="pair">남여</button>
+  <!-- 내장 도안 선택과 구분하기 위해 외부 편집기 버튼에는 data-kind를 지정하지 않는다. -->
+  <button class="choice" type="button" id="openFaceLine" aria-haspopup="dialog" aria-controls="faceLineScreen">사용자</button>
+</div>
+<div id="pairPanel" hidden>
+<div class="pairLine"><select id="leftFace" aria-label="왼쪽 도안 종류"></select><button id="swapFaces" aria-label="좌우 바꾸기">⇄</button><select id="rightFace" aria-label="오른쪽 도안 종류"></select></div>
+
+</div>
+<div id="patterns"></div>
+<label class="caption" for="sealColor">도장 색상 · 직접 선택 가능</label>
+<div class="inks"><input type="color" id="sealColor"></div>
+
+<strong class="caption" id="shelfTitle">내 도장</strong><div id="shelf"></div>
+<div class="tools download"><button id="savePng">PNG 저장</button><button id="saveSvg">SVG 저장</button></div>
+</div></div><footer><small id="sealNote" role="status"></small><button class="main apply" id="sealApply">확인</button></footer></dialog>
+<!-- 일반 스크립트의 순서와 전역 이벤트 연결을 유지합니다. main.js는 항상 마지막입니다. -->
+<dialog id="faceLineScreen" aria-labelledby="faceLineTitle">
+  <header>
+    <button id="closeFaceLine" type="button" autofocus>← 돌아가기</button>
+    <strong id="faceLineTitle">Face-line</strong>
+  </header>
+  <div id="faceLineView"></div>
+</dialog>
+<script src="./js/ui/stamp.js"></script>
+<script src="./js/data/word-data.js"></script>
+<script src="./js/core/state.js"></script>
+<script src="./js/config/level-config.js"></script>
+<script src="./js/data/sentences.js"></script>
+<script src="./js/core/storage.js"></script>
+<script src="./js/ui/board.js"></script>
+<script src="./js/ui/settings-check.js"></script>
+<script src="./js/ui/calendar.js"></script>
+<script src="./js/core/backup.js"></script>
+<script src="./js/ui/settings.js"></script>
+<script src="./js/ui/reward.js"></script>
+<script src="./js/core/navigation.js"></script>
+<script src="./js/data/dictionary.js"></script>
+<script src="./js/games/word-chain.js"></script>
+<script src="./js/games/word-pair.js"></script>
+<script src="./js/games/word-quiz.js"></script>
+<script src="./js/games/writing.js"></script>
+<script src="./js/games/word-puzzle.js"></script>
+<script src="./js/games/question.js"></script>
+<script src="./js/core/audio.js"></script>
+<script src="./js/games/listening.js"></script>
+<script src="./js/games/scoring.js"></script>
+<script src="./js/games/speech-events.js"></script>
+<script src="./js/config/menu-config.js"></script>
+<script src="./js/ui/home.js"></script>
+<script src="./js/main.js"></script>
+</body>
+</html>

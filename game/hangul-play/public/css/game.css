@@ -1,0 +1,461 @@
+/* 낱말 연결과 퍼즐, 공통 문제 화면. 연결선은 버튼의 실제 위치를 기준으로 계산합니다. */
+#pairGame{height:var(--app-height,100dvh);min-height:0;overflow:auto;padding:4px 12px 12px;color:#27485d}
+#pairGameTitle{margin:0;text-align:center;font-size:clamp(17px,4.8vw,24px)}
+#pairProgress,#pairStatus{margin:4px 0;text-align:center}
+#pairProgress{font-weight:bold}
+#pairStatus{font-size:clamp(14px,3.8vw,17px)}
+#pairStatus:empty{margin:0}
+#pairBoard{
+  position:relative;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:clamp(34px,18vw,106px);
+  width:100%;
+  margin:8px auto 0;
+}
+#pairBoard.split{
+  grid-template-columns:minmax(0,1fr) minmax(0,.82fr) minmax(0,1fr);
+  gap:clamp(22px,10vw,64px);
+}
+#pairFirsts[hidden]{display:none}
+#pairFirsts button{touch-action:none;user-select:none}
+#pairFirsts button.firstMatched,#pairPictures button.firstMatched{border-color:#5978ca;background:#f0f3ff}
+.pairColumn button[aria-pressed=true]{border-color:#5978ca;background:#eef2ff}
+.pairColumn{
+  --pair-row-height:clamp(44px,10.5dvh,78px);
+  display:grid;
+  grid-template-rows:repeat(5,var(--pair-row-height));
+  gap:8px;
+  min-width:0;
+}
+.pairColumn button{
+  position:relative;
+  place-self:center;
+  width:calc(min(92%,132px) - 10px);
+  height:max(44px,calc(var(--pair-row-height) - 6px));
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-width:0;
+  min-height:0;
+  padding:1px;
+  border:2px solid #abc7d9;
+  border-radius:14px;
+  background:#fff;
+  color:#27485d;
+  font-size:clamp(15px,4.5vw,22px);
+  font-weight:bold;
+  cursor:pointer;
+}
+#pairPictures button{touch-action:none;user-select:none}
+#pairNames button{overflow-wrap:anywhere;word-break:keep-all}
+.pairColumn button.matched{border-color:#4c8b63;background:#e6f5e9;opacity:1}
+#pairPictures .openmojiCard{width:min(100%,62px);height:min(62px,calc(var(--pair-row-height) - 12px));padding:2px;background:none;box-shadow:none;pointer-events:none}
+#pairPictures .emojiFallback{font-size:clamp(25px,7dvh,50px)}
+#pairPictures button::after,#pairFirsts button::before,#pairFirsts button::after,#pairNames button::before{
+  content:"";
+  position:absolute;
+  z-index:1;
+  top:50%;
+  width:12px;
+  height:12px;
+  box-sizing:border-box;
+  border:2px solid white;
+  border-radius:50%;
+  background:#627c90;
+  box-shadow:0 0 0 1px #627c90;
+  transform:translateY(-50%);
+}
+#pairPictures button::after,#pairFirsts button::after{right:-8px}
+#pairFirsts button::before,#pairNames button::before{left:-8px}
+#pairPictures button.firstMatched:not(.matched)::after,#pairFirsts button.firstMatched:not(.matched)::before,
+#pairPictures button[aria-pressed=true]::after,#pairFirsts button[aria-pressed=true]::after{
+  background:#5978ca;
+  box-shadow:0 0 0 1px #5978ca;
+}
+#pairPictures button.matched::after,#pairFirsts button.matched::before,#pairFirsts button.matched::after,#pairNames button.matched::before{
+  background:#398156;
+  box-shadow:0 0 0 1px #398156;
+}
+#pairLines{position:absolute;inset:0;pointer-events:none}
+.pairConnection{
+  position:absolute;
+  height:4px;
+  border-radius:4px;
+  background:#398156;
+  transform-origin:0 50%;
+}
+.pairConnection.first,.pairConnection.preview{background:#5978ca}
+.pairStageChoices{display:grid;justify-items:center;gap:10px}
+.pairStageChoices button{
+  display:grid;
+  place-items:center;
+  width:min(132px,100%);
+  min-height:62px;
+  padding:9px;
+  border:0;
+  border-radius:14px;
+  background:#e0edf7;
+  color:#244d6e;
+  font-size:24px;
+  font-weight:700;
+}
+.pairStageChoices button:nth-child(2){background:#eae1fa;color:#553983}
+.tileWordBtn{background:#f3e4ff;color:#57308d}
+#wordTiles{
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:clamp(6px,2vw,10px);
+  width:min(100%,390px);
+  margin:clamp(12px,3vw,20px) auto 6px;
+}
+#wordTiles[hidden]{display:none}
+.wordTile{
+  min-width:0;
+  min-height:clamp(40px,12vw,59px);
+  border:2px solid #c6afd9;
+  border-radius:12px;
+  background:#fff9ff;
+  color:#543476;
+  font-size:clamp(22px,6vw,34px);
+  font-weight:bold;
+  touch-action:none;
+  user-select:none;
+  cursor:grab;
+}
+.wordTile.dragOrigin,.wordTile:disabled{
+  background:#f1f2f4;
+  border-color:#dce0e4;
+  color:#8b9099;
+}
+.wordTile:disabled{cursor:default}
+.wordTileGhost{
+  position:fixed;
+  z-index:20;
+  pointer-events:none;
+  transform:translate(-50%,-50%) rotate(-6deg);
+  box-shadow:0 8px 16px #40246455;
+}
+#gameScreen .letterInput.tileDropTarget{outline:3px dashed #70459b;outline-offset:2px}
+.voiceWordBtn{background:#e0ebff;color:#294787}
+#gameScreen .letterInput:disabled{
+  opacity:1;
+  -webkit-text-fill-color:currentColor;
+  user-select:none;
+  cursor:default;
+}
+
+/* 공통 상단 바 */
+.topBar{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 34px;
+  margin-bottom: 8px;
+  line-height: 1.2;
+}
+
+.navBtn{
+  border: none;
+  padding: 6px 12px;
+  background: #ff9800;
+  color: white;
+  font-size: 14px;
+  font-weight: bold;
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+  line-height: 1.2;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .12);
+}
+
+.navBtn:active{
+  transform: scale(0.96);
+}
+
+.barTitle{
+  flex: 1;
+  text-align: center;
+  font-size: clamp(18px, 4.8vw, 23px);
+  font-weight: bold;
+  color: #ff6f00;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.badgeInfo{
+  background: rgba(255, 255, 255, .88);
+  color: #455a64;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+
+/* 게임 화면 */
+#stage{
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 2px 0 6px;
+  line-height: 1.2;
+}
+
+/* 듣기, 말하기 버튼은 이미지 위로 */
+.audioBtn{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  min-width:0;
+  min-height:44px;
+  padding:4px;
+  border:0;
+  border-radius:16px;
+  font-size:clamp(14px,4vw,22px);
+  font-weight:bold;
+  line-height:1.2;
+  white-space:nowrap;
+  cursor:pointer;
+  box-shadow:0 5px 12px rgba(0,0,0,.12);
+}
+.audioBtn:active:not(:disabled){transform:scale(.96)}
+.audioIcon{font-size:clamp(21px,6vw,35px)}
+
+.listenBtn{ background: #5c6bc0; color: white; }
+#micBtn{ background: #ff7043; color: white; }
+#micBtn[hidden]{display:none}
+#gameScreen:not(.voice-only) .visualRow{
+  grid-template-columns:minmax(0,var(--picture-size)) var(--picture-size);
+}
+
+#micBtn.listening{
+  animation:glow 1s infinite;
+}
+
+@keyframes glow{
+  0%{ box-shadow: 0 0 0 rgba(255, 0, 0, 0); }
+  50%{ box-shadow: 0 0 20px rgba(255, 0, 0, .7); }
+  100%{ box-shadow: 0 0 0 rgba(255, 0, 0, 0); }
+}
+
+/* 중앙 스테이지: 왼쪽 < 버튼, 가운데 (이미지 또는 글자), 오른쪽 > 버튼 */
+.visualRow{
+  width:100%;
+  display:grid;
+  grid-template-columns:minmax(0,var(--picture-size)) var(--picture-size) minmax(0,var(--picture-size));
+  align-items:stretch;
+  justify-content:center;
+  gap:clamp(6px,2vw,12px);
+  margin:3px 0 5px;
+}
+.centerVisual{
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height:var(--picture-size);
+}
+
+#imageArea{
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+#imageArea.has-image{
+  display: flex;
+}
+
+.openmojiCard{
+  width:var(--picture-size);
+  height:var(--picture-size);
+  background: rgba(255, 255, 255, .94);
+  border-radius: 22px;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .13);
+}
+
+.openmojiCard img{
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.emojiFallback{
+  font-size: clamp(40px,20vw,86px);
+  line-height: 1;
+}
+.openmojiCard [hidden]{display:none}
+
+/* 글자일 때 가운데 표시 */
+#jamoDisplay{
+  display: none;
+  font-size: clamp(82px, 24vw, 114px);
+  font-weight: bold;
+  text-align: center;
+  color: #ff5722;
+  line-height: 1.2;
+}
+
+#jamoDisplay.active{
+  display: block;
+}
+
+/* 글자 수에 맞춰 배치되는 손글씨 입력칸 영역 */
+.charInputsRow{
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 4px 0 4px;
+  line-height: 1.2;
+}
+
+.letterInput{
+  width: clamp(60px, 17vw, 78px);
+  height: clamp(62px, 17.5vw, 80px);
+  padding: 0;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .94);
+  border: 3px solid #cfd8dc;
+  color: #2c3e50;
+  font-size: clamp(28px, 7.5vw, 36px);
+  font-weight: bold;
+  line-height: 1.2;
+  text-align: center;
+  outline: none;
+  caret-color: #ff5722;
+  transition: all .18s ease;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .08);
+}
+
+.letterInput.active{
+  background: #fff3e0;
+  border-color: #ff5722;
+  color: #ff5722;
+  transform: scale(1.05);
+  box-shadow: 0 0 0 4px rgba(255, 87, 34, .22);
+}
+
+.letterInput.done{
+  background: #e8f5e9;
+  border-color: #43a047;
+  color: #2e7d32;
+}
+
+.letterInput:focus{
+  border-color: #ff5722;
+  box-shadow: 0 0 0 4px rgba(255, 87, 34, .28);
+}
+
+#voiceWave{
+  display: none;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin-top: 4px;
+}
+
+#voiceWave.active{
+  display: flex;
+}
+
+#voiceWave span{
+  width: 8px;
+  height: 20px;
+  background: #ff4081;
+  border-radius: 10px;
+  animation: wave 1s infinite;
+}
+
+#voiceWave span:nth-child(2){ animation-delay: .1s; }
+#voiceWave span:nth-child(3){ animation-delay: .2s; }
+#voiceWave span:nth-child(4){ animation-delay: .3s; }
+#voiceWave span:nth-child(5){ animation-delay: .4s; }
+
+@keyframes wave{
+  0%{ transform: scaleY(.45); }
+  50%{ transform: scaleY(1.45); }
+  100%{ transform: scaleY(.45); }
+}
+
+#status{
+  width: 100%;
+  text-align: center;
+  margin-top: 6px;
+  padding: 6px 10px;
+  background: transparent;
+  border-radius: 0;
+  font-size: clamp(16px, 4.2vw, 19px);
+  font-weight: bold;
+  line-height: 1.2;
+  color: #333;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.correct{
+  color: #2e7d32 !important;
+  background: transparent !important;
+}
+
+.wrong{
+  color: #c62828 !important;
+  background: transparent !important;
+}
+
+.scoreBox{
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+}
+
+.scoreTitle{
+  font-size: clamp(20px, 5vw, 24px);
+  font-weight: bold;
+  color: #e65100;
+}
+
+.restartBtn{
+  border: none;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: #ff9800;
+  color: #fff;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .12);
+}
+
+.restartBtn:active{
+  transform: scale(0.96);
+}
+
+#orderBtn{background:#fff;color:#265580;border:0;border-radius:14px;padding:6px 8px;cursor:pointer;font-weight:bold}
+#orderBtn svg{width:22px;height:22px;vertical-align:middle}
+#orderBtn[aria-pressed=true]{background:#6741b1;color:white}
+#gameScreen.writing .topBar{gap:5px}
+.writing .barTitle{font-size:clamp(15px,4.6vw,21px)}
+#orderBtn{min-width:42px;min-height:38px;flex-shrink:0}

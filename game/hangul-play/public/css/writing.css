@@ -1,0 +1,7 @@
+/* 글자 수에 맞춰 쓰기 칸을 조정합니다. 모바일에서 한 줄을 유지합니다. */
+#gameScreen .letterInput { caret-color: transparent; }
+
+#gameScreen.writing .centerVisual{min-width:0;container-type:inline-size}
+#gameScreen.writing #jamoDisplay{white-space:nowrap;font-size:min(78px,calc(94cqw / var(--letters,5)))}
+#gameScreen.writing .charInputsRow{flex-wrap:nowrap}
+#gameScreen.writing .letterInput{min-width:0;max-width:calc((100% - 32px) / var(--letters,5))}

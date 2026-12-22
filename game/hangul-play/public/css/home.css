@@ -1,0 +1,174 @@
+/* 홈 제목, 메뉴 편집, 드래그 미리보기. 숨김 속성이 flex 배치보다 우선해야 합니다. */
+/* 홈 화면 */
+.homeHeader{
+  text-align: center;
+  margin-top: max(36px, calc(env(safe-area-inset-top) + 32px));
+  margin-bottom: 28px;
+}
+
+.title{
+  font-size: clamp(32px, 8vw, 42px);
+  font-weight: bold;
+  color: #ff5722;
+  letter-spacing: -0.5px;
+}
+
+/*
+ * 홈 메뉴 순서 편집. 제목과 별도로 홈 화면 상단에 배치하고, 화면 너비에서 가운데 홈 컨테이너가 차지하는 폭을 빼 오른쪽 여백을 보정한다. 편집 모드에만 메뉴 버튼의 브라우저 터치 제스처를 제한한다. 드래그 미리보기는 화면 좌표에 고정한다.
+ */
+.homeMenuOrderBtn{
+  display:inline-grid;
+  place-items:center;
+  width:36px;
+  height:36px;
+  position:absolute;
+  top:max(6px,env(safe-area-inset-top));
+  right:calc((100% - 100vw) / 2 + max(10px,env(safe-area-inset-right)));
+  touch-action:manipulation;
+  padding:0;
+  border:0;
+  background:transparent;
+  color:#344761;
+  font-weight:700;
+  line-height:1;
+  font-size:19px;
+  cursor:pointer;
+}
+.homeMenuOrderBtn[aria-pressed="true"]{
+  color:#16734b;
+}
+.homeMenuOrderHint{
+  margin:8px 0 0;
+  color:#344761;
+  font-size:14px;
+}
+/* 분류를 세로로 쌓고 선택한 분류 바로 아래에 놀이 목록을 펼친다. */
+#homeMenu{justify-content:flex-start}
+#homeGroups:not([hidden]),.homeGroupItems:not([hidden]){
+  display:flex;
+  flex-direction:column;
+  gap:clamp(10px,2vh,18px);
+}
+#homeGroups .homeGroupButton[hidden]{display:none}
+#homeGroups .homeGroupButton{
+  position:relative;
+  padding-inline:36px;
+  background:#dcecf9;
+  color:#265379;
+}
+#homeGroups .homeGroupButton:nth-of-type(3n+2){background:#ffe5a2;color:#664306}
+#homeGroups .homeGroupButton:nth-of-type(3n){background:#d6f5df;color:#20593d}
+#homeGroups .homeGroupButton::after{
+  content:"";
+  position:absolute;
+  right:22px;
+  width:9px;height:9px;
+  border:solid currentColor;
+  border-width:0 3px 3px 0;
+  transform:rotate(45deg);
+}
+#homeGroups .homeGroupButton[aria-expanded=true]::after{transform:rotate(225deg)}
+.homeGroupItems{padding:12px;border-radius:24px;background:#ffffffa6}
+#homeGroups .homeGroupItems .menuBtn{font-size:clamp(18px,5vw,23px);padding:15px 6px;border-radius:17px}
+#homeEmpty{text-align:center;color:#34594d;line-height:1.6}
+.homeMenuRow{
+  position:relative;
+}
+#homeMenu .homeMenuRow[hidden],
+#homeMenu .homeMenuVisibility[hidden]{
+  display:none;
+}
+/* 편집 중에는 메뉴 오른쪽의 빈 공간에서 손가락으로 화면을 스크롤할 수 있다. */
+#homeMenu.is-reordering .homeMenuRow{
+  width:calc(100% - clamp(44px,15vw,76px));
+}
+#homeMenu.is-reordering .menuBtn{
+  justify-content:flex-start;
+  gap:6px;
+  padding-inline:12px;
+  font-size:clamp(16px,4.8vw,22px);
+  text-align:left;
+}
+#homeMenu.is-reordering [data-menu-key] .menuBtn{
+  padding-inline-end:47px;
+  touch-action:none;
+  user-select:none;
+  cursor:grab;
+}
+.homeMenuVisibility{
+  position:absolute;
+  inset-inline-end:5px;
+  top:50%;
+  transform:translateY(-50%);
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  cursor:pointer;
+}
+.homeMenuVisibility input{
+  width:22px;
+  height:22px;
+  accent-color:#523a94;
+  cursor:pointer;
+}
+#homeMenu .homeMenuRow.is-dragged{
+  opacity:.35;
+}
+.homeMenuDragPreview{
+  position:fixed;
+  z-index:100;
+  display:grid;
+  place-items:center;
+  padding:0 8px;
+  border-radius:18px;
+  box-shadow:0 8px 20px #1233;
+  text-align:center;
+  white-space:nowrap;
+  pointer-events:none;
+}
+
+.rainbowFlip{
+  display: inline-block;
+  transform: scaleX(-1);
+}
+
+.subtitle{
+  margin-top: 8px;
+  font-size: 15px;
+  color: #546e7a;
+  font-weight: bold;
+}
+
+.menu{
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  padding-bottom: calc(32px + clamp(0px, 25dvh - 120px, 96px));
+}
+
+.menuBtn{
+  width: 100%;
+  border: none;
+  padding: 24px 20px;
+  font-size: clamp(24px, 6vw, 28px);
+  font-weight: bold;
+  border-radius: 26px;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, .14);
+  transition: transform .18s ease, box-shadow .18s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.menuBtn:active{
+  transform: scale(0.97);
+}
+
+.menuBtn.writing{ background: #4FC3F7; color: white; }
+.wordAll{ background: #FFD54F; color: #333; }
+.pairGameBtn{background:#dcecf9;color:#265379}

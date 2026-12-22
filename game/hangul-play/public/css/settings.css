@@ -1,0 +1,76 @@
+/* 설정과 시작 대화상자, 작은 화면에서 우선하는 홈 버튼 및 달력 규칙입니다. */
+.settingsBtn{background:#ebe5ff;color:#53398d}
+.homeSettingsRow{margin-top:clamp(10px,2dvh,18px)}
+#settingsCheck,#wordChainSetup,#pairSetup,#profileSetup,#wordPlaySetup{
+  width:min(90vw,350px);
+  max-height:94dvh;
+  overflow:auto;
+  margin:auto;
+  padding:22px;
+  border:0;
+  border-radius:24px;
+  background:#fffdf8;
+  color:#453960;
+  text-align:center;
+}
+#pairSetup{width:min(202px,calc(100vw - 32px));box-sizing:border-box}
+.startDifficulty{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:0 0 14px;font-weight:bold}
+.startDifficulty select,#profileAge,#profileNickname{
+  max-width:100%;min-height:44px;padding:5px 9px;border:1px solid #ac9bbf;border-radius:10px;
+  background:#fff;color:#413357;font-size:16px;
+}
+#profileNickname,#profileAge{width:100%}
+#profileSetup h2,#wordPlaySetup h2{margin:0 0 14px;font-size:22px}
+#settingsCheck::backdrop,#wordChainSetup::backdrop,#pairSetup::backdrop,#profileSetup::backdrop,#wordPlaySetup::backdrop{background:#172f53aa}
+#settingsCheckQuestion{display:block;margin-bottom:10px;font-size:28px;font-weight:bold}
+#settingsCheckAnswer{
+  width:100%;
+  min-height:48px;
+  border:2px solid #a99abe;
+  border-radius:12px;
+  color:#292840;
+  text-align:center;
+  font-size:24px;
+}
+.checkActions{display:flex;gap:8px;margin-top:12px}
+.checkActions button{
+  flex:1;
+  min-height:44px;
+  border:0;
+  border-radius:12px;
+  background:#ebe5ff;
+  color:#453960;
+  font-weight:bold;
+  font-size:16px;
+}
+.checkActions button[type=submit]{background:#604491;color:white}
+#homeScreen .menu{padding-bottom:24px;gap:clamp(10px,2vh,18px)}
+@media(max-height:700px){#homeScreen .menuBtn{padding:12px 6px;font-size:22px}}
+#settingsScreen{padding:12px 14px 24px;color:#453960}
+#settingsScreen .topBar{margin-bottom:16px}
+.settingsPanel{
+  width:min(100%,420px);margin:0 auto;padding:18px;
+  border-radius:22px;background:#fffdf8;
+}
+#settingsCheckTitle{margin:0 0 12px;font-size:22px}
+#settingsFields #boardHeader{display:flex;flex-direction:column;gap:16px;margin:0 0 8px}
+#settingsFields #boardHeader label{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  width:100%;flex:auto;font-weight:bold;font-size:16px;color:#453960;
+}
+#settingsFields #boardHeader select,#settingsFields #boardSize{width:42%;min-width:0;font-size:16px;padding:5px}
+#settingsFields #childName{
+  width:42%;min-width:0;min-height:44px;padding:6px;border:1px solid #c9c4db;
+  border-radius:11px;color:#384664;background:white;font-size:16px;
+}
+#settingsFields #sizeBox{align-self:stretch}
+#settingsFields #sizeBox[hidden]{display:none}
+#boardSizeHint{display:block;margin-top:4px;color:#574776;text-align:right;font-size:13px}
+#settingsFields .calTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#settingsFields .calTools button{
+  padding:8px;min-height:44px;border:0;border-radius:14px;
+  background:#e6effb;color:#204c80;font-weight:700;font-size:16px;cursor:pointer;
+}
+#settingsFields .resetSettings{background:#eee8ff;color:#503584}
+#calendar .calTools{display:grid;grid-template-columns:minmax(0,1fr)}
+#calendar .calTools button{min-height:44px;font-size:16px}
