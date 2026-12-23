@@ -1,5 +1,8 @@
 const MAX_BOUNDARY_EDGES = 500000;
 const MAX_PATH_LENGTH = 32000;
+const MAX_FALLBACK_POINTS_PER_LOOP = 1200;
+const MIN_FALLBACK_CONTOUR_AREA = 8;
+const SVG_PATH_TOO_LARGE = 'SVG 도안 데이터가 너무 큽니다. 선 추출 기준을 조절해 다시 저장해 주세요.';
 
 function pointCoordinates(vertex, stride, scale, offsetX, offsetY) {
     const x = vertex % stride;
@@ -11,12 +14,32 @@ function formatCoordinate(value) {
     return String(Number(value.toFixed(2)));
 }
 
-export function vectorizeMask(mask, width, height, {
+export function vectorizeMask(mask, width, height, options = {}) {
+    const hasExplicitTolerance = Object.prototype.hasOwnProperty.call(options, 'tolerance');
+    const tolerances = hasExplicitTolerance
+        ? [options.tolerance]
+        : [0.75, 1.5, 3, 6, 12];
+    for (const tolerance of tolerances) {
+        try {
+            return vectorizeMaskAtTolerance(mask, width, height, { ...options, tolerance });
+        } catch (error) {
+            if (!(error instanceof Error) || error.message !== SVG_PATH_TOO_LARGE) throw error;
+        }
+    }
+    return vectorizeMaskAtTolerance(mask, width, height, {
+        ...options,
+        tolerance: Math.max(options.tolerance ?? 0.75, 12),
+        fitToLimit: true
+    });
+}
+
+function vectorizeMaskAtTolerance(mask, width, height, {
     viewBoxWidth = width,
     viewBoxHeight = height,
     fitContent = false,
     margin = 0,
-    tolerance = 0.75
+    tolerance = 0.75,
+    fitToLimit = false
 } = {}) {
     if (!Number.isInteger(width) || !Number.isInteger(height) ||
         width < 1 || height < 1 || !(mask instanceof Uint8Array) || mask.length !== width * height) {
@@ -160,7 +183,15 @@ export function vectorizeMask(mask, width, height, {
     const paths = [];
     let pathLength = 0;
     function appendLoop(startX, startY, direction) {
-        const points = simplifyClosed(traceLoop(startX, startY, direction));
+        const sourcePoints = traceLoop(startX, startY, direction);
+        let points = simplifyClosed(sourcePoints);
+        if (fitToLimit && points.length > MAX_FALLBACK_POINTS_PER_LOOP) {
+            const step = points.length / MAX_FALLBACK_POINTS_PER_LOOP;
+            points = Array.from(
+                { length: MAX_FALLBACK_POINTS_PER_LOOP },
+                (_, index) => points[Math.floor(index * step)]
+            );
+        }
         if (points.length < 3) return;
         const commands = [];
         let commandLength = 1;
@@ -169,13 +200,20 @@ export function vectorizeMask(mask, width, height, {
             const [x, y] = pointCoordinates(vertex, stride, scale, offsetX, offsetY);
             const command = (index === 0 ? 'M' : 'L') + formatCoordinate(x) + ' ' + formatCoordinate(y);
             commandLength += command.length;
-            if (pathLength + commandLength > MAX_PATH_LENGTH) {
-                throw new Error('SVG 도안 데이터가 너무 큽니다. 선 추출 기준을 조절해 다시 저장해 주세요.');
+            if (!fitToLimit && pathLength + commandLength > MAX_PATH_LENGTH) {
+                throw new Error(SVG_PATH_TOO_LARGE);
             }
             commands.push(command);
         }
+        const path = commands.join('') + 'Z';
+        let area = 0;
+        for (let index = 0; index < sourcePoints.length; index++) {
+            const current = sourcePoints[index], next = sourcePoints[(index + 1) % sourcePoints.length];
+            area += (current % stride) * Math.floor(next / stride) -
+                (next % stride) * Math.floor(current / stride);
+        }
         pathLength += commandLength;
-        paths.push(commands.join('') + 'Z');
+        paths.push({ path, area: Math.abs(area) });
     }
 
     for (let y = 0; y < height; y++) {
@@ -188,5 +226,23 @@ export function vectorizeMask(mask, width, height, {
         }
     }
     if (!paths.length) throw new Error('도안에 저장할 잉크가 없습니다.');
-    return paths.join('');
+    if (!fitToLimit) {
+        if (pathLength <= MAX_PATH_LENGTH) return paths.map(({ path }) => path).join('');
+        throw new Error(SVG_PATH_TOO_LARGE);
+    }
+
+    const significantPaths = paths.filter(({ area }) => area >= MIN_FALLBACK_CONTOUR_AREA);
+    const candidates = significantPaths.length ? significantPaths : paths;
+    const candidateLength = candidates.reduce((total, { path }) => total + path.length, 0);
+    if (candidateLength <= MAX_PATH_LENGTH) return candidates.map(({ path }) => path).join('');
+    candidates.sort((a, b) => b.area - a.area);
+    let remaining = MAX_PATH_LENGTH;
+    const retained = [];
+    for (const { path } of candidates) {
+        if (path.length > remaining) continue;
+        retained.push(path);
+        remaining -= path.length;
+    }
+    if (!retained.length) throw new Error(SVG_PATH_TOO_LARGE);
+    return retained.join('');
 }

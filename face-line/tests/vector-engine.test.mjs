@@ -59,3 +59,34 @@ test('emits closed M/L contours accepted by the Hangul Play vector format', () =
     const contour = `M${point}(?:L${point}){2,}Z`;
     assert.match(path, new RegExp(`^(?:${contour})+$`));
 });
+
+test('simplifies oversized outlines progressively before pruning small contours', () => {
+    const width = 300, height = 5000;
+    const mask = new Uint8Array(width * height);
+    for (let y = 20; y < height - 20; y++) {
+        const edge = 195 + (y % 2);
+        for (let x = 20; x < edge; x++) mask[y * width + x] = 1;
+    }
+
+    const path = vectorizeMask(mask, width, height, { tolerance: 0.75 });
+    assert.ok(path.length <= 32000);
+    assert.ok(path.length < 100);
+    assert.match(path, /^M.*Z$/);
+});
+
+test('keeps the largest contours when many small regions exceed the path limit', () => {
+    const width = 300, height = 300;
+    const mask = new Uint8Array(width * height);
+    for (let y = 0; y < 150; y += 2) {
+        for (let x = 0; x < 150; x += 2) mask[y * width + x] = 1;
+    }
+    for (let y = 180; y < 280; y++) {
+        for (let x = 180; x < 280; x++) mask[y * width + x] = 1;
+    }
+
+    const path = vectorizeMask(mask, width, height);
+    assert.ok(path.length <= 32000);
+    assert.match(path.slice(0, path.indexOf('Z') + 1), /280/);
+    assert.equal((path.match(/M/g) || []).length, 1);
+    assert.match(path, /^M.*Z$/);
+});

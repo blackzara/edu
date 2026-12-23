@@ -106,6 +106,7 @@ export function initExportEvents() {
     let parentOrigin = '';
     let requestId = '';
     let separateStampText = false;
+    let includeStampTextMetadata = false;
 
     if (embedded) {
         returnButton.hidden = false;
@@ -118,6 +119,7 @@ export function initExportEvents() {
             parentOrigin = event.origin;
             requestId = event.data.requestId;
             separateStampText = event.data.separateStampText === true;
+            includeStampTextMetadata = event.data.includeStampTextMetadata === true;
             returnButton.disabled = false;
         });
         returnButton.addEventListener('click', () => {
@@ -136,13 +138,15 @@ export function initExportEvents() {
             error.hidden = false;
             return;
         }
-        const sendStampTextSeparately = embedded && separateStampText;
-        const firstStampTextLayer = sendStampTextSeparately && state.currentSlide === 3
+        const sendStampTextMetadata = embedded && (separateStampText || includeStampTextMetadata);
+        const firstStampTextLayer = sendStampTextMetadata && state.currentSlide === 3
             ? getFirstStampTextLayer()
             : null;
         let svg;
         try {
-            svg = buildCurrentSvg({ excludeStampTextLayerId: firstStampTextLayer?.id ?? null });
+            svg = buildCurrentSvg({
+                excludeStampTextLayerId: separateStampText ? firstStampTextLayer?.id ?? null : null
+            });
         } catch (cause) {
             error.textContent = cause instanceof Error ? cause.message : 'SVG를 만들지 못했습니다. 편집 내용을 확인해 주세요.';
             error.hidden = false;
@@ -151,7 +155,7 @@ export function initExportEvents() {
 
         if (embedded) {
             const message = { type: 'face-line:svg-ready', requestId, svg };
-            if (sendStampTextSeparately) {
+            if (sendStampTextMetadata) {
                 message.stampText = firstStampTextLayer?.text.trim() || '';
             }
             window.parent.postMessage(message, parentOrigin);

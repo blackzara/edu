@@ -323,8 +323,13 @@
 <header><h2 id="sealTitle">칭찬 도장 만들기</h2></header>
 <div class="layout"><div class="paper"><div id="sealPreview"></div></div>
 <div class="settings">
-<label for="sealLabel" class="caption">도장 문구 · 최대 16자</label>
-<input id="sealLabel" maxlength="16" placeholder="칭찬 문구를 입력하세요">
+<div id="traceDecorationOption" hidden>
+  <label><input id="traceDecorations" type="checkbox"> 한글 놀이 테두리·별·문구 추가</label>
+</div>
+<div id="sealTextOption">
+  <label for="sealLabel" class="caption">도장 문구 · 최대 16자</label>
+  <input id="sealLabel" maxlength="16" placeholder="칭찬 문구를 입력하세요">
+</div>
 <span class="caption">그림 선택</span>
 <div class="categories"><button class="choice" data-kind="boy">왕자</button><button class="choice" data-kind="girl">공주</button><button class="choice" data-kind="childBoy">남아</button><button class="choice" data-kind="childGirl">여아</button><button class="choice" data-kind="pair">남여</button>
   <!-- 내장 도안 선택과 구분하기 위해 외부 편집기 버튼에는 data-kind를 지정하지 않는다. -->

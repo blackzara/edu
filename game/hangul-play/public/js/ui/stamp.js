@@ -25,6 +25,8 @@ function isFaceLineVectorTrace(trace){
      !Number.isInteger(trace.width)||trace.width<1||trace.width>16384||
      !Number.isInteger(trace.height)||trace.height<1||trace.height>16384||
      typeof trace.path!=='string'||trace.path.length>32000||!faceLineVectorPathPattern.test(trace.path))return false;
+  if(trace.fill!==undefined&&(typeof trace.fill!=='string'||!/^#[a-f0-9]{6}$/i.test(trace.fill)))return false;
+  if(trace.hasText!==undefined&&typeof trace.hasText!=='boolean')return false;
   const coordinates=trace.path.match(/\d+(?:\.\d+)?/g)?.map(Number)||[];
   if(coordinates.length<6||coordinates.length%2!==0)return false;
   for(let i=0;i<coordinates.length;i+=2){
@@ -47,7 +49,9 @@ function readFaceLineTrace(svg){
   const d=path.getAttribute('d')||'';
   if(!d)throw Error('빈 도안이에요. 선 추출 기준을 조절해 다시 저장해 주세요.');
   if(root.getAttribute('data-format')===faceLineVectorType){
-    const trace={type:faceLineVectorType,width:w,height:h,path:d};
+    const fill=path.getAttribute('fill')||'';
+    if(!/^#[a-f0-9]{6}$/i.test(fill))throw Error('Face-line 벡터 도안 색상 형식을 확인해 주세요.');
+    const trace={type:faceLineVectorType,width:w,height:h,path:d,fill};
     if(path.getAttribute('fill-rule')!=='evenodd'||!isFaceLineVectorTrace(trace)){
       throw Error('Face-line 벡터 도안 형식을 확인해 주세요.');
     }
@@ -162,15 +166,10 @@ function renderSealTrace(trace,ink){
   const portrait=sealPortraitValues(trace);
   if(portrait)return renderSealPortrait(portrait,ink);
   if(isFaceLineVectorTrace(trace)){
-    let left=trace.width,top=trace.height,right=0,bottom=0;
-    for(const match of trace.path.matchAll(/[ML](\d+(?:\.\d+)?) (\d+(?:\.\d+)?)/g)){
-      const x=Number(match[1]),y=Number(match[2]);
-      left=Math.min(left,x);right=Math.max(right,x);
-      top=Math.min(top,y);bottom=Math.max(bottom,y);
-    }
-    const scale=216/Math.max(1,right-left,bottom-top);
-    const transform='translate(200 225) scale('+scale+') translate('+(-(left+right)/2)+' '+(-(top+bottom)/2)+')';
-    return '<g transform="'+transform+'"><path d="'+trace.path+'" fill="'+ink+'" fill-rule="evenodd" stroke="none"/></g>';
+    const scale=400/Math.max(trace.width,trace.height);
+    const x=(400-trace.width*scale)/2,y=(400-trace.height*scale)/2;
+    const transform='translate('+x+' '+y+') scale('+scale+')';
+    return '<g transform="'+transform+'"><path d="'+trace.path+'" fill="'+(trace.fill||ink)+'" fill-rule="evenodd" stroke="none"/></g>';
   }
   if(!validSealTrace(trace))return '';
   const faceLine=isFaceLineTrace(trace);
@@ -298,7 +297,12 @@ function makeSeal(opts){
   }
   const traced=opts.kind==='trace';
   const faces=traced?renderSealTrace(opts.trace,ink):pair?partner(!!opts.flip,true)+partner(!opts.flip,false):face(['girl','childGirl'].includes(opts.kind),200,royal?238:225,royal?1.06:1.12,0);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 400 400" fill="none" stroke="${ink}" stroke-linejoin="round" stroke-linecap="round"><circle cx="200" cy="200" r="190" stroke-width="12"/><circle cx="200" cy="200" r="178" stroke-width="3"/>${title}${faces}${opts.thumb?'':[0,1,2,3,4].map(i=>{const t=(i-2)*.314;return star(200+145*Math.sin(t),200+145*Math.cos(t),[11,15,20,15,11][i])}).join('')}${opts.thumb||traced?'':pair?star(200,160,12):star(77,226,18)+star(323,226,18)}</svg>`;
+  const decorations=!traced||opts.traceDecorations===true;
+  const frame=decorations?'<circle cx="200" cy="200" r="190" stroke-width="12"/><circle cx="200" cy="200" r="178" stroke-width="3"/>':'';
+  const visibleTitle=decorations&&(!traced||!opts.trace?.hasText)?title:'';
+  const stars=opts.thumb||!decorations?'':[0,1,2,3,4].map(i=>{const t=(i-2)*.314;return star(200+145*Math.sin(t),200+145*Math.cos(t),[11,15,20,15,11][i])}).join('');
+  const sideStars=opts.thumb||!decorations?'':pair?star(200,160,12):star(77,226,18)+star(323,226,18);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 400 400" fill="none" stroke="${ink}" stroke-linejoin="round" stroke-linecap="round">${frame}${visibleTitle}${faces}${stars}${sideStars}</svg>`;
 }
 /*
  * 도장 편집기의 상태를 관리한다. ganada.stamps.v2에는 SVG 대신 문구, 색상, 도안 번호, 좌우 배치 값을 저장한다.
@@ -331,7 +335,7 @@ function setupFaceLineScreen(applyFaceLine){
       }
     }
     frame.addEventListener('load',()=>{
-      frame.contentWindow.postMessage({type:'face-line:connect',requestId,separateStampText:true},frameOrigin);
+      frame.contentWindow.postMessage({type:'face-line:connect',requestId,includeStampTextMetadata:true},frameOrigin);
     },{once:true});
     screen.addEventListener('close',()=>{
       window.removeEventListener('message',onMessage);
@@ -350,14 +354,17 @@ function setupDesigner(save){
   const homeMessage=get('sealHomeMessage');
   const choices=dialog.querySelectorAll('[data-kind]');
   const defaults={label:'참! 잘했어요',color:'#d6273c',kind:'pair',variant:0};
+  const importedLabelDefault='참! 잘했어요^^!';
   const key='ganada.stamps.v2';
   const names={boy:'왕자',girl:'공주',childBoy:'남아',childGirl:'여아',pair:'남여',trace:'사용자 도안'};
   const safeId=id=>Number.isInteger(id)&&id>=0&&id<20?id:0;
   const pairData=o=>({male:safeId(o.male),female:safeId(o.female),flip:o.flip===true});
   function clean(o){
-    if(!o || typeof o.label!=='string' || !o.label.trim() || !/^#[a-f0-9]{6}$/i.test(o.color) || !Object.prototype.hasOwnProperty.call(names,o.kind))return null;
+    if(!o || typeof o.label!=='string' ||
+       (!o.label.trim()&&!(o.kind==='trace'&&o.traceDecorations!==true)) ||
+       !/^#[a-f0-9]{6}$/i.test(o.color) || !Object.prototype.hasOwnProperty.call(names,o.kind))return null;
     if(o.kind==='trace'&&!validSealTrace(o.trace))return null;
-    return {label:o.label.slice(0,16),color:o.color,kind:o.kind,variant:Number.isInteger(o.variant)&&o.variant>=0&&o.variant<10?o.variant:0,...(o.kind==='pair'?pairData(o):o.kind==='trace'?{trace:o.trace}:{})};
+    return {label:o.label.slice(0,16),color:o.color,kind:o.kind,variant:Number.isInteger(o.variant)&&o.variant>=0&&o.variant<10?o.variant:0,...(o.kind==='pair'?pairData(o):o.kind==='trace'?{trace:o.trace,traceDecorations:o.traceDecorations===true}:{})};
   }
   let saved=[];
   try{
@@ -365,7 +372,7 @@ function setupDesigner(save){
     if(Array.isArray(data))saved=data.map(clean).filter(Boolean);
     if(!Array.isArray(data)){const old=clean(JSON.parse(localStorage.getItem('ganada.stamp.v1')));if(old)saved=[old]}
   }catch{}
-  let state=saved[0]||defaults,kind,variant,graphic,trace;
+  let state=saved[0]||defaults,kind,variant,graphic,trace,traceDecorations=false;
   let duo=pairData(state),leftActive=true;
   const role=left=>(left===duo.flip?'female':'male');
   const faceKind=(who,id)=>who==='female'?(id<10?'girl':'childGirl'):(id<10?'boy':'childBoy');
@@ -375,7 +382,7 @@ function setupDesigner(save){
     duo[female?'female':'male']=variant+(kind.startsWith('child')?10:0);
     leftActive=role(true)===(female?'female':'male');
   }
-  const options=()=>({label:label.value.trim(),color:color.value,kind,variant,...(kind==='pair'?duo:kind==='trace'?{trace}:{})});
+  const options=()=>({label:label.value.trim(),color:color.value,kind,variant,...(kind==='pair'?duo:kind==='trace'?{trace,traceDecorations}:{})});
   function syncPair(){
     const pair=kind==='pair';
     get('pairPanel').hidden=!pair;
@@ -414,9 +421,16 @@ function setupDesigner(save){
     choices.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.kind===kind)));
     dialog.querySelectorAll('[data-ink]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ink===opts.color)));
     get('patterns').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===(kind==='pair'?duo[role(leftActive)]%10:variant))));
+    get('traceDecorationOption').hidden=kind!=='trace';
+    get('traceDecorations').checked=kind==='trace'&&traceDecorations;
+    const traceHasText=kind==='trace'&&trace?.hasText===true;
+    get('sealLabel').disabled=traceHasText;
     const needsImage=kind==='trace'&&!validSealTrace(trace);
-    for(const id of ['sealApply','savePng','saveSvg'])get(id).disabled=!opts.label||needsImage;
-    if(!opts.label)note.textContent='도장에 넣을 문구를 입력해 주세요.';
+    const needsLabel=!opts.label&&(kind!=='trace'||traceDecorations);
+    for(const id of ['sealApply','savePng','saveSvg'])get(id).disabled=needsLabel||needsImage;
+    if(needsLabel)note.textContent='도장에 넣을 문구를 입력해 주세요.';
+    else if(traceHasText)note.textContent='Face-line 문구가 도안에 포함되어 있어 별도 문구는 표시하지 않아요.';
+    else if(kind==='trace'&&!traceDecorations)note.textContent='원본 도안을 그대로 표시합니다. 문구와 장식은 체크박스를 선택하면 추가됩니다.';
   }
   function patterns(){
     syncPair();
@@ -441,6 +455,7 @@ function setupDesigner(save){
   function loadSettings(o){
     pendingFaceLineImport=false;
     label.value=o.label;color.value=o.color;kind=o.kind;variant=o.variant;trace=o.trace;
+    traceDecorations=o.kind==='trace'&&o.traceDecorations===true;
     if(kind==='pair'){duo=pairData(o);leftActive=true}else remember();
     patterns();refresh();
   }
@@ -493,7 +508,7 @@ function setupDesigner(save){
     const b=document.createElement('button');b.title=name;b.setAttribute('aria-label',name);b.dataset.ink=ink;b.style.backgroundColor=ink;
     b.onclick=()=>{color.value=ink;refresh()};color.before(b);
   }
-  choices.forEach(b=>b.onclick=()=>{pendingFaceLineImport=false;kind=b.dataset.kind;variant=0;
+  choices.forEach(b=>b.onclick=()=>{pendingFaceLineImport=false;kind=b.dataset.kind;variant=0;traceDecorations=false;
     if(kind!=='pair'){
       const who=kind==='girl'||kind==='childGirl'?'female':'male';
       if(faceKind(who,duo[who])===kind)variant=duo[who]%10;
@@ -501,8 +516,13 @@ function setupDesigner(save){
     }
     patterns();refresh()});
   label.oninput=color.oninput=refresh;
+  get('traceDecorations').onchange=()=>{
+    traceDecorations=get('traceDecorations').checked;
+    refresh();
+  };
   get('sealApply').onclick=()=>{
-    const o=options();if(!o.label||(o.kind==='trace'&&!validSealTrace(o.trace)))return;
+    const o=options();
+    if((!o.label&&(o.kind!=='trace'||o.traceDecorations))||(o.kind==='trace'&&!validSealTrace(o.trace)))return;
     const next=[o,...saved.filter(v=>JSON.stringify(v)!==JSON.stringify(o))];
     let stored=true;
     try{localStorage.setItem(key,JSON.stringify(next))}
@@ -529,10 +549,11 @@ function setupDesigner(save){
       note.textContent=error.name==='Error'?error.message:'이 브라우저에서 도안을 불러오지 못했어요.';
       return;
     }
-    // 전달된 문구가 있으면 반영하고 색은 유지한다. 확정과 기록 저장은 확인 버튼이 담당한다.
-    if(typeof stampText==='string'&&stampText.trim())label.value=stampText.trim().slice(0,16);
+    const importedText=typeof stampText==='string'?stampText.trim():'';
+    label.value=(importedText||importedLabelDefault).slice(0,16);
+    if(isFaceLineVectorTrace(next))next.hasText=Boolean(importedText);
     pendingFaceLineImport=true;
-    trace=next;kind='trace';variant=0;
+    trace=next;kind='trace';variant=0;traceDecorations=false;
     patterns();refresh();
     if(label.value.trim())note.textContent='도안을 불러왔어요. 확인을 누르면 내 도장에 저장돼요.';
   }
